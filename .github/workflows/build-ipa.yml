@@ -1,0 +1,65 @@
+# 打包未签名 IPA（不需要 Apple 账号、不需要任何密钥）
+#
+# 每次推送到 main 分支、或手动点 Run workflow，就会：
+#  1. 在 macOS 上用 xcodebuild 编一个未签名的 Release 版 App
+#  2. 把 .app 装进 Payload 文件夹、压成 .ipa
+#  3. 把 .ipa 上传为构建产物（Artifacts），在 Actions 页面下载
+# 整个过程不登录 Apple、不花钱、不用填任何 Secret。
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 生成 App 图标（图标以 base64 文本存在仓库里，编译前还原成 PNG）
+        run: |
+          ICON_DIR="ji-gong-zi/ji-gong-zi/Assets.xcassets/AppIcon.appiconset"
+          base64 -d scripts/icon-1024.png.b64 > "$ICON_DIR/icon-1024.png"
+          for size in 180 120 87 80 60 58 40; do
+            sips -z $size $size "$ICON_DIR/icon-1024.png" --out "$ICON_DIR/icon-$size.png" > /dev/null
+          done
+          ls -lh "$ICON_DIR"
+
+      - name: 编译 App（不签名）
+        working-directory: ji-gong-zi
+        run: |
+          xcodebuild \
+            -project ji-gong-zi.xcodeproj \
+            -scheme ji-gong-zi \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: 打包成 .ipa
+        run: |
+          APP_PATH="ji-gong-zi/build/Build/Products/Release-iphoneos/ji-gong-zi.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "找不到编译好的 .app：$APP_PATH"
+            find ji-gong-zi/build -name "*.app" -type d
+            exit 1
+          fi
+          rm -rf Payload ji-gong-zi.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r ji-gong-zi.ipa Payload
+          ls -lh ji-gong-zi.ipa
+
+      - name: 上传 .ipa 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ji-gong-zi-unsigned-ipa
+          path: ji-gong-zi.ipa
+          if-no-files-found: error
