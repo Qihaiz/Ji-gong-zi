@@ -22,7 +22,7 @@ jobs:
       - name: 生成 App 图标（图标以 base64 文本存在仓库里，编译前还原成 PNG）
         run: |
           ICON_DIR="ji-gong-zi/ji-gong-zi/Assets.xcassets/AppIcon.appiconset"
-          base64 -d scripts/icon-1024.png.b64 > "$ICON_DIR/icon-1024.png"
+          base64 -D -i scripts/icon-1024.png.b64 -o "$ICON_DIR/icon-1024.png"
           for size in 180 120 87 80 60 58 40; do
             sips -z $size $size "$ICON_DIR/icon-1024.png" --out "$ICON_DIR/icon-$size.png" > /dev/null
           done
