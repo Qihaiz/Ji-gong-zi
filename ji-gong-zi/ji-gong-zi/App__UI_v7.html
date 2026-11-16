@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>记工资</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbfbfc;--ink:#0b0c10;--ink2:#6a6f7a;--ink3:#aab0ba;--line:#e7e9ee;--chip:#f0f2f5;--accent:#2f35ff;--on-accent:#fff;--tip:#0a9b7a;--danger:#d92d3a;--num:"SF Pro Display",-apple-system,"Helvetica Neue","PingFang SC",sans-serif;--tabbar-h:calc(66px + env(safe-area-inset-bottom,0px));--dock-h:214px}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0b0e;--ink:#f4f5f7;--ink2:#8d94a0;--ink3:#4b515c;--line:#1f2229;--chip:#16181d;--accent:#6b72ff;--tip:#34d3b0;--danger:#ff7b84}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%;padding-top:env(safe-area-inset-top,0px);background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.phone{max-width:430px;width:100%;margin:0 auto;height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden}
+main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:20px 24px calc(28px + var(--tabbar-h))}
+.view{display:none}.view.active{display:block}
+.label{font-size:13px;color:var(--ink2)}.muted{color:var(--ink2)}.small{font-size:12.5px}.tip-color{color:var(--tip)}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.icon-btn{width:44px;height:44px;margin-right:-12px;border:0;background:transparent;color:var(--ink2);display:flex;align-items:center;justify-content:center}
+.icon-btn svg{width:22px;height:22px}
+h1.page-title{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:6px 0 6px}
+.page-sub{color:var(--ink2);font-size:13.5px;line-height:1.6;margin:0 0 20px}
+.sec{font-size:13px;color:var(--ink2);margin:34px 0 4px;display:flex;justify-content:space-between;align-items:baseline}
+.btn{border:0;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:600;font-size:15px;background:var(--chip)}
+.btn-gold{background:var(--accent);color:var(--on-accent)}.btn-ghost{color:var(--ink2)}.btn-danger{color:var(--danger)}
+.btn-row{display:flex;gap:10px}.btn-row .btn{flex:1}
+.link{border:0;background:transparent;color:var(--accent);font-size:13.5px;font-weight:600;padding:8px 0}
+
+/* 今天 */
+.big{font-family:var(--num);font-size:68px;font-weight:300;letter-spacing:-.045em;line-height:1;margin:10px 0 0}
+.big .paren{font-size:18px;font-weight:500;letter-spacing:0;color:var(--tip);margin-left:8px}
+.cyc{display:flex;align-items:flex-end;gap:3px;height:84px;margin-top:26px}
+.cyc i{flex:1;background:var(--ink);border-radius:2px 2px 0 0;min-height:3px;opacity:.9}
+.cyc i.fut{background:var(--line);opacity:1}
+.cyc i.now{background:var(--accent)}
+.cyc-note{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:28px}
+.stats div{padding-left:14px;border-left:1px solid var(--line)}
+.stats div:first-child{padding-left:0;border-left:0}
+.stats .label{display:block;margin-bottom:4px}
+.stats b{font-family:var(--num);font-size:21px;font-weight:500}
+.tonight{display:flex;align-items:center;justify-content:space-between;margin-top:34px;padding:18px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.tonight .n{font-family:var(--num);font-size:64px;font-weight:300;letter-spacing:-.04em;line-height:1}
+.tonight .n small{font-size:15px;letter-spacing:0;color:var(--ink2);margin-left:6px;font-weight:400}
+.cnt{display:flex;gap:10px}
+.cnt button{width:60px;height:60px;border-radius:50%;border:0;background:var(--chip);font-size:26px;line-height:1}
+.cnt .quick-add{background:var(--accent);color:var(--on-accent);font-size:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 38%,transparent)}
+.cnt .quick-add .plus{line-height:1;font-weight:400}.cnt .quick-add:active,.cnt button:active{transform:scale(.94)}
+.today-line{display:flex;justify-content:space-between;align-items:center;padding-top:10px;gap:10px}
+.rec-row{display:flex;align-items:center;gap:16px;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);text-align:left;padding:15px 0;min-height:64px}
+.rec-date{width:38px;flex:none}
+.rec-date .d{font-family:var(--num);font-size:24px;font-weight:300;display:block;line-height:1.05}
+.rec-date .w{font-size:11px;color:var(--ink3)}
+.rec-mid{flex:1;min-width:0}
+.rec-mid .t{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec-mid .s{font-size:12.5px;color:var(--ink2);margin-top:2px}
+.rec-mid .s.day-sal{color:var(--ink);font-weight:600}
+.rec-amt{font-family:var(--num);font-size:18px;font-weight:500;flex:none}
+.rec-amt .paren{color:var(--tip);font-size:13px}
+.empty{color:var(--ink3);padding:26px 0;font-size:14px;line-height:1.7}
+
+/* 账本 */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}
+.cal-head .m{font-size:17px;font-weight:600}
+.cal-nav{width:42px;height:42px;border-radius:50%;border:0;background:var(--chip);font-size:19px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.cal-wd{text-align:center;font-size:11px;color:var(--ink3);padding:4px 0 8px}
+.cal-cell{min-height:78px;border:0;background:transparent;padding:6px 0;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border-top:1px solid var(--line)}
+.cal-cell .dn{font-family:var(--num);font-size:15px;font-weight:400}
+.cal-cell .rm{font-size:9.5px;color:var(--ink2);line-height:1.2}
+.cal-cell .am{font-family:var(--num);font-size:11px;font-weight:600;line-height:1.2}
+.cal-cell .rm,.cal-cell .am{overflow-wrap:anywhere;text-align:center}
+.cal-cell .am .tp{color:var(--tip)}
+.cal-cell.has{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.cal-cell.today .dn{background:var(--accent);color:var(--on-accent);border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center}
+.cal-cell .paydot{position:absolute;top:6px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--tip)}
+.cal-cell.dim{color:var(--ink3)}
+.cal-legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-top:14px;flex-wrap:wrap}
+.cal-legend .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tip);margin-right:5px;vertical-align:2px}
+
+/* 结算：时间轴 */
+#cycle-list .card{position:relative;margin:0;padding:0 0 26px 22px;border-left:1px solid var(--line)}
+#cycle-list .card::before{content:"";position:absolute;left:-5px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--ink3)}
+#cycle-list .card:first-child::before{background:var(--accent);border-color:var(--accent)}
+.cycle-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cycle-title{font-size:15px;font-weight:600}
+.cycle-amt{font-family:var(--num);font-size:28px;font-weight:300;letter-spacing:-.02em;white-space:nowrap}
+.cycle-amt .paren{font-size:14px;color:var(--tip);font-weight:500}
+.badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--ink2);white-space:nowrap}
+.badge.now{background:var(--accent);color:var(--on-accent)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border-top:1px solid var(--ink)}
+.stat-grid .card{margin:0;padding:16px 0;border-bottom:1px solid var(--line)}
+.stat-grid .card:nth-child(even){padding-left:18px;border-left:1px solid var(--line)}
+.stat-v{font-family:var(--num);font-size:28px;font-weight:300;letter-spacing:-.02em;margin-top:4px}
+
+/* 记一笔 */
+#view-add{padding-bottom:calc(24px + var(--tabbar-h) + var(--dock-h))}
+.date-in{display:flex;align-items:center;gap:10px}
+input[type=number],input[type=date],textarea{background:var(--chip);border:0;border-radius:14px;min-height:48px;padding:10px 14px;width:100%}
+textarea{resize:vertical;min-height:52px}
+.shift{padding:20px 0;border-bottom:1px solid var(--line)}
+.shift.disabled .shift-name,.shift.disabled .shift-pay{color:var(--ink3)}
+.shift-top{display:flex;justify-content:space-between;align-items:center}
+.shift-name{font-size:16px;font-weight:600}
+.shift-body{display:flex;justify-content:space-between;align-items:flex-end;margin-top:6px}
+.shift-pay{font-family:var(--num);font-size:15px;color:var(--ink2);margin-top:6px}
+.stepper{display:flex;align-items:center;gap:14px}
+.stepper button{width:54px;height:54px;border-radius:50%;border:0;background:var(--chip);font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center}
+.stepper button:active{background:var(--accent);color:var(--on-accent)}
+.stepper .val{font-family:var(--num);font-size:52px;font-weight:300;letter-spacing:-.04em;min-width:52px;text-align:center;line-height:1}
+.stepper .unit{display:none}
+.switch{position:relative;width:54px;height:40px;flex:none;border:0;background:transparent;padding:0}
+.switch .track{position:absolute;inset:5px 0;border-radius:99px;background:var(--chip);transition:background .18s;pointer-events:none}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s}
+.switch.on .track{background:var(--accent)}.switch.on .track::after{transform:translateX(20px)}
+.field{margin-top:20px}.field .label{display:block;margin-bottom:6px}
+.tip-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* 薪资+保存条：钉在屏幕底部、底栏上方，滚动时一直可见；用 fixed 而不用 sticky——它是表单最后一个子元素，sticky 没有后续内容可顶住，永远粘不住，只能待在文档流中间 */
+.dock{position:fixed;left:50%;transform:translateX(-50%);width:100%;max-width:430px;bottom:var(--tabbar-h);z-index:15;margin:0;padding:14px 24px 16px;background:var(--bg);border-top:1px solid var(--ink);box-shadow:0 -10px 24px rgba(0,0,0,.10)}
+.calc-box{font-size:13.5px;line-height:1.6;color:var(--ink2);margin-bottom:12px}
+.calc-box .total{font-family:var(--num);font-size:30px;font-weight:300;letter-spacing:-.02em;color:var(--ink)}
+.dock .btn-row .btn-gold{flex:2;min-height:54px;font-size:17px}
+.toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%) translateY(8px);background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.segmented.eve-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:14px 0 0}
+.segmented.eve-seg button{flex:none;min-width:0;font-size:13.5px;line-height:1.35;white-space:normal;padding:8px 4px;overflow:hidden}
+.segmented.eve-seg button .seg-sub{display:block;font-size:11px;font-weight:500;opacity:.7;line-height:1.3}
+.fruit-tag{color:var(--accent);font-weight:600}
+.fruit-note{color:var(--accent)}
+.other-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.other-row input[type=text]{flex:1;min-width:0}
+.other-row input[type=number]{width:96px;flex:none;text-align:right}
+.other-del{width:44px;height:44px;flex:none;border:0;border-radius:12px;background:var(--chip);color:var(--danger);font-size:18px}
+.cnt button:disabled{opacity:.35;box-shadow:none}
+.cal-cell.rest .dn{color:var(--ink3)}
+
+/* 设置 */
+.segmented{display:flex;background:var(--chip);border-radius:14px;padding:4px;gap:4px}
+.segmented button{flex:1;min-height:42px;border:0;border-radius:11px;background:transparent;color:var(--ink2);font-weight:600}
+.segmented button.on{background:var(--ink);color:var(--bg)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.set-row input[type=number]{width:100px;flex:none;text-align:center}
+
+/* 底栏 */
+/* 底栏：固定钉在视口底部，不跟页面滚动；用 left:50% + translateX 居中，限制在 430px 壳内 */
+nav.tabbar{display:flex;align-items:center;padding:6px 16px calc(8px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);position:fixed;left:50%;transform:translateX(-50%);width:100%;max-width:430px;bottom:0;z-index:20;touch-action:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+.tab{flex:1;border:0;background:transparent;color:var(--ink3);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:6px 0;min-height:52px}
+.tab svg{width:23px;height:23px}.tab.on{color:var(--ink)}.tab.on svg{stroke:var(--accent)}
+.tab-add{flex:none;width:54px;height:54px;border:0;background:var(--ink);color:var(--bg);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 10px}
+.tab-add .fab{display:flex}.tab-add svg{width:24px;height:24px}
+/* 动效 */
+.phone::before{content:"";position:absolute;inset:0 0 auto 0;height:320px;background:radial-gradient(120% 100% at 85% -10%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 70%);pointer-events:none}
+.phone>main{position:relative;z-index:1}
+.view.active{animation:vin .34s cubic-bezier(.2,.7,.2,1)}
+@keyframes vin{from{opacity:0;transform:translateY(12px)}}
+.cyc i{transform-origin:bottom}
+.cyc.play i{animation:grow .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*24ms)}
+@keyframes grow{from{transform:scaleY(0)}}
+.cyc i.now{box-shadow:0 0 14px color-mix(in srgb,var(--accent) 60%,transparent)}
+#today-eve{display:inline-block}
+.bump{animation:bump .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bump{0%{transform:scale(.8)}100%{transform:scale(1)}}
+.tab svg{transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.tab.on svg{transform:translateY(-2px) scale(1.1)}
+.tab::after{content:"";width:0;height:3px;margin-top:-1px;border-radius:2px;background:var(--accent);transition:width .25s}
+.tab.on::after{width:16px}
+.rec-row,.cal-nav,.btn,.stepper button,.cnt button{transition:background .15s,transform .15s}
+.rec-row:active{background:var(--chip)}
+.btn:active,.cal-nav:active{transform:scale(.96)}
+.stepper button:active{transform:scale(.9)}
+.cal-cell{transition:transform .15s}
+.cal-cell:active{transform:scale(.9)}
+.cal-grid .cal-cell{animation:cin .4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes cin{from{opacity:0;transform:scale(.9)}}
+#cycle-list .card:first-child::before{animation:ping 2.4s ease-out infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 50%,transparent)}80%,100%{box-shadow:0 0 0 9px transparent}}
+@media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="phone" id="app">
+<main>
+<section class="view active" id="view-home">
+  <div class="top"><span class="label" id="home-date-line">今天</span><button class="icon-btn" type="button" aria-label="设置" onclick="showView('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+  <div class="label" id="home-cycle-line">—</div>
+  <div class="big num"><span id="hero-salary">¥0</span><span class="paren num" id="hero-tips"></span></div>
+  <div class="cyc" id="cycle-chart" aria-hidden="true"></div>
+  <div class="cyc-note"><span id="chart-start">—</span><span id="hero-payday">—</span></div>
+  <div class="stats">
+    <div><span class="label">包间</span><b class="num" id="hero-rooms">0 间</b></div>
+    <div><span class="label">上班</span><b class="num" id="hero-days">0 天</b></div>
+    <div><span class="label">本月</span><b class="num" id="hero-month">¥0</b></div>
+  </div>
+  <div class="tonight">
+    <div><div class="label">今晚</div><div class="n num"><span id="today-eve">0</span><small>间</small></div></div>
+    <div class="cnt"><button id="btn-minus" type="button" aria-label="晚上减一间">−</button><button class="quick-add" id="btn-quick-add" type="button" aria-label="晚上加一间"><span class="plus">+</span></button></div>
+  </div>
+  <div class="today-line"><span class="small muted" id="today-summary">今天还没记</span><button class="link" id="btn-today-edit" type="button">记今天</button></div>
+  <div class="sec"><span>最近记录</span></div>
+  <div id="recent-list"></div>
+</section>
+
+<section class="view" id="view-cal">
+  <h1 class="page-title">账本</h1>
+  <p class="page-sub">点一天来记账或修改。金额是 薪资（小费），水果间单独列出。</p>
+  <div class="cal-head"><button class="cal-nav" id="cal-prev" type="button" aria-label="上个月">‹</button><span class="m num" id="cal-title">—</span><button class="cal-nav" id="cal-next" type="button" aria-label="下个月">›</button></div>
+  <div class="cal-grid" id="cal-wd"></div>
+  <div class="cal-grid" id="cal-grid"></div>
+  <div class="cal-legend"><span><span class="dot"></span>预计发薪日</span><span>周期结束后 3 天内发，常有延迟</span></div>
+  <div class="sec"><span id="cal-list-title">本月明细</span></div>
+  <div id="cal-list"></div>
+</section>
+
+<section class="view" id="view-add">
+  <h1 class="page-title" id="form-title">记一笔</h1>
+  <p class="page-sub">下午和晚上分开算，0 间按保底。晚上分看包间 / 下楼 / 水果间 / 休息。</p>
+  <input type="date" id="f-date" aria-label="日期" />
+  <div class="shift" id="block-pm" style="margin-top:8px">
+    <div class="shift-top"><span class="shift-name">下午值班</span><button type="button" class="switch" id="f-duty" role="switch" aria-checked="false" aria-label="下午值班"><span class="track"></span></button></div>
+    <div class="shift-body" id="pm-body">
+      <div class="shift-pay num" id="pm-pay">¥30</div>
+      <div class="stepper"><button type="button" data-step="pm:-1" aria-label="下午减少一间">−</button><span class="val num" id="pm-val">0</span><span class="unit">间</span><button type="button" data-step="pm:1" aria-label="下午增加一间">+</button></div>
+    </div>
+  </div>
+  <div class="shift">
+    <div class="shift-top"><span class="shift-name">晚上</span></div>
+    <div class="segmented eve-seg" id="eve-seg"><button type="button" data-eve-mode="rooms">看包间</button><button type="button" data-eve-mode="down">下楼 ¥120</button><button type="button" data-eve-mode="fruit">水果间 ¥120<span class="seg-sub">次月发</span></button><button type="button" data-eve-mode="rest">休息 ¥0</button></div>
+    <div class="shift-body" id="eve-body">
+      <div class="shift-pay num" id="eve-pay">¥30</div>
+      <div class="stepper"><button type="button" data-step="eve:-1" aria-label="晚上减少一间">−</button><span class="val num" id="eve-val">0</span><span class="unit">间</span><button type="button" data-step="eve:1" aria-label="晚上增加一间">+</button></div>
+    </div>
+    <div class="small muted" id="eve-note" style="margin-top:8px;line-height:1.6"></div>
+  </div>
+  <div class="field"><span class="label">小费，只记录，不计入结算</span>
+    <div class="tip-grid"><input type="number" id="f-tip-cash" inputmode="numeric" min="0" placeholder="现金 0" aria-label="现金小费" /><input type="number" id="f-tip-wx" inputmode="numeric" min="0" placeholder="微信 0" aria-label="微信小费" /></div>
+  </div>
+  <div class="field"><span class="label">其他收入，计入结算（可填多条）</span>
+    <div id="other-list"></div>
+    <datalist id="other-names"></datalist>
+    <button class="btn" id="btn-add-other" type="button" style="min-height:44px">+ 添加其他收入</button>
+  </div>
+  <div class="field"><span class="label">备注，比如跟谁换的班</span><textarea id="f-note" placeholder="可不填"></textarea></div>
+  <div class="dock">
+    <div class="calc-box num" id="calc-box">—</div>
+    <div class="btn-row"><button class="btn btn-danger" id="btn-delete" type="button" style="display:none">删除</button><button class="btn btn-gold" id="btn-save" type="button">保存</button></div>
+  </div>
+</section>
+
+<section class="view" id="view-settle">
+  <div class="top"><h1 class="page-title" style="margin:0">结算</h1><button class="icon-btn" type="button" aria-label="设置" onclick="showView('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+  <p class="page-sub" id="settle-sub">—</p>
+  <div id="cycle-list"></div>
+  <div class="sec"><span>水果间待发</span></div>
+  <p class="small muted" style="line-height:1.7;margin:0 0 12px">水果间 120 固定，不计入本期薪资，次月 3 号发。</p>
+  <div id="fruit-list"></div>
+  <div class="sec"><span>本月</span></div>
+  <div class="stat-grid">
+    <div class="card"><span class="label">包间</span><div class="stat-v num" id="stat-rooms">0 间</div></div>
+    <div class="card"><span class="label">小费</span><div class="stat-v num" id="stat-tips">¥0</div></div>
+    <div class="card"><span class="label">上班日均</span><div class="stat-v num" id="stat-avg">¥0</div></div>
+    <div class="card"><span class="label">最高一天</span><div class="stat-v num" id="stat-best">¥0</div></div>
+  </div>
+</section>
+
+<section class="view" id="view-settings">
+  <h1 class="page-title">设置</h1>
+  <p class="page-sub">改了之后只影响新记的记录，旧记录按当时的价格算。</p>
+  <div class="sec" style="margin-top:0"><span>结算方式</span></div>
+  <div class="segmented" id="mode-seg"><button type="button" data-mode="ten">十天发</button><button type="button" data-mode="month">月发</button></div>
+  <p class="small muted" style="line-height:1.7;margin:12px 0 0" id="mode-desc">—</p>
+  <div class="sec"><span>单价</span></div>
+  <div class="set-row" style="border-top:1px solid var(--ink)"><div><div style="font-weight:600">每间包间</div><div class="small muted">1 间 80，2 间 160</div></div><input type="number" id="set-room-price" inputmode="numeric" min="0" /></div>
+  <div class="set-row"><div><div style="font-weight:600">空包保底</div><div class="small muted">0 间时每个班次算一份</div></div><input type="number" id="set-base-pay" inputmode="numeric" min="0" /></div>
+  <div class="sec"><span>示例数据</span></div>
+  <p class="small muted" style="line-height:1.7;margin:0 0 12px">载入一组示例记录看看效果，看完随时清空。</p>
+  <div class="btn-row"><button class="btn" id="btn-demo" type="button">载入示例</button><button class="btn btn-ghost" id="btn-clear" type="button">清空全部</button></div>
+  <div class="sec"><span>数据备份</span></div>
+  <p class="small muted" style="line-height:1.7;margin:0 0 12px">数据保存在本机里，换手机或删 App 会丢。导出一份 JSON 备份留着。</p>
+  <div class="btn-row"><button class="btn" id="btn-export" type="button">导出备份</button></div>
+  <button class="link" type="button" style="margin-top:24px" onclick="showView('home')">返回首页</button>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<nav class="tabbar">
+  <button class="tab on" data-view="home" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>今天</button>
+  <button class="tab" data-view="cal" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>账本</button>
+  <button class="tab-add" id="tab-add" type="button" aria-label="记一笔"><span class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
+  <button class="tab" data-view="settle" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>结算</button>
+</nav>
+</div>
+<script>
+      /* =====================================================================
+         记工资 App 原型 —— 业务规则（改样式时不要动这一段的算法）
+         ---------------------------------------------------------------------
+         1) 计薪：按包间数算，不按小时。
+            某个班次看了 n 间：n = 0 → 保底 30；n ≥ 1 → n × 80。
+         2) 下午值班和晚上分开算，再相加。值班 = 多一份钱。
+            下午值班：勾上才算，下午 0 间 → 30，下午 n≥1 间 → n × 80；
+            不值班则下午 0 元。
+         3) 晚上有四种状态，只能选一种：
+            看包间：0 间 → 30，n≥1 间 → n × 80；
+            下楼：固定 120，计入本期薪资，不看包间，没有保底；
+            水果间：固定 120，不看包间，没有保底，但不计入本期薪资，
+                    次月 3 号发，单独记在“水果间待发”里；
+            休息：0 元。注意：晚上休息 0 元 ≠ 看包间 0 间（30 元）。
+            一天只有四种组合：(1)不值班+晚上上班；(2)值班+晚上上班；
+            (3)值班+晚上休息；(4)不值班+晚上休息 = 整天休息 0 元。
+            例：下午 0 间 + 晚上 0 间 = 30 + 30 = 60
+                下午 0 间 + 晚上休息 = 30 + 0 = 30
+                下午 0 间 + 晚上下楼 = 30 + 120 = 150
+                只下楼 = 120；只水果间 = 本期 0，水果间待发 120
+                下午 0 间 + 水果间 = 本期 30，水果间待发 120
+                下午 1 间 + 晚上 1 间 = 160
+         4) 一天只记一条：下午值班 + 晚上，合并在同一条记录里。
+         5) 小费分现金 / 微信记录，但不算进结算薪资。
+            显示格式：薪资（小费），如 190（50）。结算周期薪资同样不含小费。
+         6) 其他收入：自定义事项名 + 金额，可多条，计入结算薪资。
+            例：包间薪资 160 + 其他收入 50 = 结算薪资 210。
+         7) 结算方式两种，设置里可切换：
+            十天发：1–10、11–20、21–月底；发薪日约为 13 / 23 / 次月 3 号
+                    （周期结束后 3 天内，可能延迟）。
+            月发：1 号–月底；发薪日约为次月 3 号。
+         8) 设置里改单价 / 保底，只影响之后新记的记录：
+            每条记录保存时把当时的单价一起存下来，旧记录不重算。
+            下楼 120、水果间 120 都是固定值，不跟单价走。
+         数据存在本机 localStorage（键 ktv-wage-v1），每次记账 / 改设置都会保存，
+         关掉再打开还在；第一次打开时如果本地没有数据，会先载入一组示例记录。
+         设置里可以导出 JSON 备份、清空全部数据。
+         ===================================================================== */
+
+      "use strict";
+
+      /* ---------- 工具 ---------- */
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function ds(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
+      function todayParts() { var t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; }
+      function todayStr() { var p = todayParts(); return ds(p.y, p.m, p.d); }
+      function parseDS(s) { var a = s.split("-"); return { y: +a[0], m: +a[1], d: +a[2] }; }
+      function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+      function weekdayOf(s) { var p = parseDS(s); return new Date(p.y, p.m - 1, p.d).getDay(); }
+      var WD = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+      function fmt(n) { return "¥" + Number(n || 0).toLocaleString("zh-CN"); }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      /* ---------- 状态（内存） ---------- */
+      var settings = { mode: "ten", roomPrice: 80, basePay: 30 };
+      var DOWN_PAY = 120; // 晚上下楼固定工资
+      var FRUIT_PAY = 120; // 晚上水果间固定工资，次月 3 号发，不计入本期
+      var records = {}; // { "2026-11-16": {duty, pm, eve, eveMode, other:[{name, amount}], tipCash, tipWx, note, roomPrice, basePay} }
+      var calCursor = todayParts(); // 日历当前显示的年月
+      var form = null; // 记一笔表单的临时状态
+
+      /* ---------- 本地持久化（localStorage） ---------- */
+      var STORE_KEY = "ktv-wage-v1";
+      function saveState() {
+        // 每次改动（记账/删改/改设置）后调用，把全部记录 + 设置写进本机
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, settings: settings, records: records }));
+        } catch (e) { /* 隐私模式等存不进去时，App 仍可内存使用，只是不跨重启保留 */ }
+      }
+      function loadState() {
+        // 返回 true = 本机已有数据并已读回；false = 本机没有数据（第一次打开）
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return false;
+          var data = JSON.parse(raw);
+          if (!data || typeof data !== "object") return false;
+          if (data.settings && typeof data.settings === "object") {
+            settings = { mode: data.settings.mode || "ten", roomPrice: +data.settings.roomPrice || 80, basePay: +data.settings.basePay || 30 };
+            if (settings.mode !== "ten" && settings.mode !== "month") settings.mode = "ten";
+          }
+          if (data.records && typeof data.records === "object") records = data.records;
+          return true;
+        } catch (e) { return false; }
+      }
+
+      /* ---------- 计薪 ---------- */
+      function shiftPay(n, roomPrice, basePay) { return n <= 0 ? basePay : n * roomPrice; }
+      function eveModeOf(r) { if (r.eveMode) return r.eveMode; if (r.downstairs) return "down"; if (r.rest) return "rest"; return "rooms"; }
+      function evePay(r) {
+        var m = eveModeOf(r);
+        if (m === "down") return DOWN_PAY;
+        if (m === "fruit") return FRUIT_PAY;
+        if (m === "rest") return 0;
+        return shiftPay(r.eve, r.roomPrice, r.basePay);
+      }
+      function eveCyclePay(r) {
+        // 计入本期薪资的晚上部分：水果间不计入本期，算 0
+        if (eveModeOf(r) === "fruit") return 0;
+        return evePay(r);
+      }
+      function fruitPay(r) { return eveModeOf(r) === "fruit" ? FRUIT_PAY : 0; }
+      function recOther(r) { return (r.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0); }
+      function recRoomSalary(r) {
+        var total = eveCyclePay(r);
+        if (r.duty) total += shiftPay(r.pm, r.roomPrice, r.basePay);
+        return total;
+      }
+      function recSalary(r) { return recRoomSalary(r) + recOther(r); }
+      function recTips(r) { return (r.tipCash || 0) + (r.tipWx || 0); }
+      function isWholeRest(r) { return !r.duty && eveModeOf(r) === "rest"; }
+      function fruitPayout(dateStr) {
+        // 水果间次月 3 号发：返回发薪月份 key / 日期 / 文案
+        var p = parseDS(dateStr);
+        var ny = p.m === 12 ? p.y + 1 : p.y, nm = p.m === 12 ? 1 : p.m + 1;
+        return { key: ny + "-" + pad(nm), date: ds(ny, nm, 3), label: ny + "年" + nm + "月3号发", short: nm + "月3号发" };
+      }
+      function fruitTotals() {
+        // 按发薪月份分组：{key, label, total, days:[dateStr]}
+        var groups = {};
+        Object.keys(records).sort().forEach(function (k) {
+          var f = fruitPay(records[k]);
+          if (!f) return;
+          var pay = fruitPayout(k);
+          if (!groups[pay.key]) groups[pay.key] = { key: pay.key, label: pay.label, total: 0, days: [] };
+          groups[pay.key].total += f;
+          groups[pay.key].days.push(k);
+        });
+        return Object.keys(groups).sort().map(function (k) { return groups[k]; });
+      }
+      function recRooms(r) { return (r.duty ? r.pm : 0) + (eveModeOf(r) === "rooms" ? r.eve : 0); }
+      function eveText(r) {
+        var m = eveModeOf(r);
+        if (m === "down") return "下楼";
+        if (m === "fruit") return "水果间";
+        if (m === "rest") return "晚休";
+        return "晚" + r.eve;
+      }
+      function roomsText(r) {
+        if (isWholeRest(r)) return "休";
+        return r.duty ? ("午" + r.pm + " · " + eveText(r)) : eveText(r);
+      }
+      function daySub(r) {
+        if (r.note) return esc(r.note);
+        if (isWholeRest(r)) return "整天休息";
+        if (eveModeOf(r) === "down") return r.duty ? "下午值班 + 下楼" : "下楼接待";
+        if (eveModeOf(r) === "fruit") return r.duty ? "下午值班 + 水果间" : "水果间出品（顶班）";
+        if (eveModeOf(r) === "rest") return r.duty ? "下午值班 + 晚上休息" : "晚上休息";
+        return r.duty ? "下午值班 + 晚上" : "晚上";
+      }
+      function amtHTML(r) {
+        var t = recTips(r), f = fruitPay(r);
+        return fmt(recSalary(r)) + (t > 0 ? ' <span class="paren num">(' + t + ")</span>" : "") + (f > 0 ? ' <span class="fruit-tag">水果间' + f + "</span>" : "");
+      }
+      function daySalaryHTML(r, k) {
+        // 账本每日明细行：本期薪资 + 水果间（次月发）+ 小费，水果间的日子绝不只显示 ¥0
+        if (isWholeRest(r)) return "休 ¥0";
+        var s = "薪资 " + fmt(recSalary(r));
+        var f = fruitPay(r);
+        if (f > 0) s += ' ＋ <span class="fruit-tag">水果间 ' + fmt(f) + "（次月3号发）</span>";
+        var t = recTips(r);
+        if (t > 0) s += ' <span class="tip-color">（小费 ' + fmt(t) + "）</span>";
+        return s;
+      }
+
+      /* ---------- 结算周期 ---------- */
+      // 返回某天所在的周期 {start, end, payday, label}
+      function cycleOf(dateStr) {
+        var p = parseDS(dateStr), last = daysInMonth(p.y, p.m);
+        if (settings.mode === "month") {
+          var ny = p.m === 12 ? p.y + 1 : p.y, nm = p.m === 12 ? 1 : p.m + 1;
+          return {
+            start: ds(p.y, p.m, 1), end: ds(p.y, p.m, last),
+            payday: ds(ny, nm, 3),
+            label: p.y + "年" + p.m + "月整月"
+          };
+        }
+        if (p.d <= 10) return { start: ds(p.y, p.m, 1), end: ds(p.y, p.m, 10), payday: ds(p.y, p.m, 13), label: p.m + "月 1–10 日" };
+        if (p.d <= 20) return { start: ds(p.y, p.m, 11), end: ds(p.y, p.m, 20), payday: ds(p.y, p.m, 23), label: p.m + "月 11–20 日" };
+        var ny2 = p.m === 12 ? p.y + 1 : p.y, nm2 = p.m === 12 ? 1 : p.m + 1;
+        return { start: ds(p.y, p.m, 21), end: ds(p.y, p.m, last), payday: ds(ny2, nm2, 3), label: p.m + "月 21–" + last + " 日" };
+      }
+      function inCycle(dateStr, c) { return dateStr >= c.start && dateStr <= c.end; }
+      function isPayday(dateStr) {
+        var p = parseDS(dateStr);
+        if (settings.mode === "month") return p.d === 3;
+        return p.d === 3 || p.d === 13 || p.d === 23;
+      }
+      function cycleTotals(c) {
+        var t = { salary: 0, tips: 0, tipCash: 0, tipWx: 0, rooms: 0, days: 0, other: 0, restDays: 0, fruit: 0, fruitDays: [] };
+        Object.keys(records).forEach(function (k) {
+          if (!inCycle(k, c)) return;
+          var r = records[k];
+          t.salary += recSalary(r); t.tips += recTips(r);
+          t.tipCash += r.tipCash || 0; t.tipWx += r.tipWx || 0;
+          t.rooms += recRooms(r); t.other += recOther(r);
+          if (fruitPay(r) > 0) { t.fruit += fruitPay(r); t.fruitDays.push(k); }
+          if (isWholeRest(r)) t.restDays += 1; else t.days += 1;
+        });
+        return t;
+      }
+      function niceDate(s) { var p = parseDS(s); return p.m + "月" + p.d + "日"; }
+
+      /* ---------- 视图切换 ---------- */
+      var currentView = "home";
+      function showView(name) {
+        currentView = name;
+        document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
+        document.getElementById("view-" + name).classList.add("active");
+        document.querySelectorAll(".tab").forEach(function (t) {
+          t.classList.toggle("on", t.getAttribute("data-view") === name);
+        });
+        document.querySelector("main").scrollTop = 0;
+        if (name === "home") renderHome();
+        if (name === "cal") renderCal();
+        if (name === "settle") renderSettle();
+        if (name === "settings") renderSettings();
+      }
+      document.querySelectorAll(".tab").forEach(function (t) {
+        t.addEventListener("click", function () { showView(t.getAttribute("data-view")); });
+      });
+      document.getElementById("tab-add").addEventListener("click", function () { openForm(todayStr()); });
+
+      var toastTimer = null;
+      function toast(msg) {
+        var el = document.getElementById("toast");
+        el.textContent = msg; el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove("show"); }, 1800);
+      }
+
+      /* ---------- 首页 ---------- */
+      function renderHome() {
+        var tp = todayParts(), ts = todayStr();
+        document.getElementById("home-date-line").textContent =
+          "今天 · " + tp.m + "月" + tp.d + "日 " + WD[weekdayOf(ts)];
+        var c = cycleOf(ts), t = cycleTotals(c);
+        document.getElementById("home-cycle-line").textContent =
+          (settings.mode === "ten" ? "十天发 · " : "月发 · ") + "本周期 " + niceDate(c.start) + " – " + niceDate(c.end);
+        document.getElementById("hero-salary").textContent = fmt(t.salary);
+        document.getElementById("hero-tips").textContent = t.tips > 0 ? "（小费 " + t.tips + "）" : "";
+        document.getElementById("hero-payday").textContent =
+          "预计 " + niceDate(c.payday) + " 发薪（周期结束后 3 天内，可能延迟）";
+        document.getElementById("hero-rooms").textContent = t.rooms + " 间";
+        document.getElementById("hero-days").textContent = t.days + " 天";
+        var monthSalary = 0;
+        Object.keys(records).forEach(function (k) {
+          var p = parseDS(k);
+          if (p.y === tp.y && p.m === tp.m) monthSalary += recSalary(records[k]);
+        });
+        document.getElementById("hero-month").textContent = fmt(monthSalary);
+
+        var today = records[ts];
+        document.getElementById("today-summary").textContent = today
+          ? "今天：" + roomsText(today) + (eveModeOf(today) === "rooms" ? " 间" : "") + " · " + fmt(recSalary(today)) + (fruitPay(today) ? "（水果间 ¥" + fruitPay(today) + "，" + fruitPayout(ts).short + "发，不计入本期）" : "") + (recTips(today) ? "（小费 " + recTips(today) + "）" : "")
+          : "今天还没记";
+
+        var list = document.getElementById("recent-list");
+        var keys = Object.keys(records).sort().reverse().slice(0, 5);
+        if (!keys.length) {
+          list.innerHTML = '<div class="empty">还没有记录。<br>点中间的 + 记第一笔，或到设置里载入示例。</div>';
+          return;
+        }
+        list.innerHTML = keys.map(function (k) {
+          var r = records[k], p = parseDS(k);
+          return '<button class="rec-row" type="button" data-open="' + k + '">' +
+            '<span class="rec-date"><span class="d num">' + p.d + '</span><span class="w">' + WD[weekdayOf(k)] + '</span></span>' +
+            '<span class="rec-mid"><span class="t">' + roomsText(r) + (eveModeOf(r) === "rooms" ? " 间" : "") + '</span>' +
+            '<span class="s" style="display:block">' + daySub(r) + (fruitPay(r) ? " · 水果间 ¥" + fruitPay(r) + "（" + fruitPayout(k).short + "发，不计入本期）" : "") + '</span></span>' +
+            '<span class="rec-amt num">' + amtHTML(r) + '</span></button>';
+        }).join("");
+        list.querySelectorAll("[data-open]").forEach(function (b) {
+          b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
+        });
+      }
+
+      /* ---------- 日历 ---------- */
+      function renderCal() {
+        var wdBox = document.getElementById("cal-wd");
+        if (!wdBox.children.length) {
+          wdBox.innerHTML = ["日", "一", "二", "三", "四", "五", "六"].map(function (w) {
+            return '<div class="cal-wd">周' + w + "</div>";
+          }).join("");
+        }
+        var y = calCursor.y, m = calCursor.m;
+        document.getElementById("cal-title").textContent = y + "年" + m + "月";
+        var first = new Date(y, m - 1, 1).getDay();
+        var last = daysInMonth(y, m), prevLast = daysInMonth(y, m - 1);
+        var cells = [], i, dstr;
+        for (i = 0; i < first; i++) {
+          var pd = prevLast - first + 1 + i, pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
+          cells.push({ d: pd, str: ds(py, pm, pd), dim: true });
+        }
+        for (i = 1; i <= last; i++) cells.push({ d: i, str: ds(y, m, i), dim: false });
+        while (cells.length % 7 !== 0) {
+          var nd = cells.length - (first + last) + 1, nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
+          cells.push({ d: nd, str: ds(ny, nm, nd), dim: true });
+        }
+        var ts = todayStr();
+        document.getElementById("cal-grid").innerHTML = cells.map(function (c) {
+          var r = records[c.str];
+          var inner = '<span class="dn num">' + c.d + "</span>";
+          if (r) {
+            inner += '<span class="rm">' + roomsText(r) + '</span>';
+            inner += '<span class="am num">' + recSalary(r) + (recTips(r) ? '<span class="tp">(' + recTips(r) + ")</span>" : "") + "</span>";
+            if (fruitPay(r) > 0) inner += '<span class="rm fruit-tag">水果间 ¥' + fruitPay(r) + " · 次月发</span>";
+          }
+          if (isPayday(c.str)) inner += '<span class="paydot"></span>';
+          return '<button type="button" class="cal-cell' + (r ? " has" : "") + (r && isWholeRest(r) ? " rest" : "") + (c.str === ts ? " today" : "") + (c.dim ? " dim" : "") + '" data-open="' + c.str + '">' + inner + "</button>";
+        }).join("");
+        document.querySelectorAll("#cal-grid [data-open]").forEach(function (b) {
+          b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
+        });
+        // 本月每日明细：每行都显示当日薪资，水果间单独列出，绝不只显示 ¥0
+        document.getElementById("cal-list-title").textContent = y + "年" + m + "月明细";
+        var mkeys = Object.keys(records).filter(function (k) { var p = parseDS(k); return p.y === y && p.m === m; }).sort().reverse();
+        var clist = document.getElementById("cal-list");
+        if (!mkeys.length) {
+          clist.innerHTML = '<div class="empty">这个月还没有记录。</div>';
+        } else {
+          clist.innerHTML = mkeys.map(function (k) {
+            var r = records[k], p = parseDS(k);
+            return '<button class="rec-row" type="button" data-open="' + k + '">' +
+              '<span class="rec-date"><span class="d num">' + p.d + '</span><span class="w">' + WD[weekdayOf(k)] + '</span></span>' +
+              '<span class="rec-mid"><span class="t">' + roomsText(r) + (eveModeOf(r) === "rooms" ? " 间" : "") + '</span>' +
+              '<span class="s" style="display:block">' + daySub(r) + '</span>' +
+              '<span class="s day-sal" style="display:block">' + daySalaryHTML(r, k) + '</span></span>' +
+              '<span class="rec-amt num">' + amtHTML(r) + '</span></button>';
+          }).join("");
+          clist.querySelectorAll("[data-open]").forEach(function (b) {
+            b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
+          });
+        }
+      }
+      document.getElementById("cal-prev").addEventListener("click", function () {
+        calCursor.m -= 1; if (calCursor.m < 1) { calCursor.m = 12; calCursor.y -= 1; } renderCal();
+      });
+      document.getElementById("cal-next").addEventListener("click", function () {
+        calCursor.m += 1; if (calCursor.m > 12) { calCursor.m = 1; calCursor.y += 1; } renderCal();
+      });
+
+      /* ---------- 记一笔 ---------- */
+      function openForm(dateStr) {
+        var r = records[dateStr];
+        form = r ? {
+          date: dateStr, duty: !!r.duty, pm: r.pm || 0, eve: r.eve || 0, eveMode: eveModeOf(r),
+          tipCash: r.tipCash || "", tipWx: r.tipWx || "", note: r.note || "",
+          other: (r.other || []).map(function (o) { return { name: o.name || "", amount: o.amount || "" }; }),
+          roomPrice: r.roomPrice, basePay: r.basePay, isNew: false
+        } : {
+          date: dateStr, duty: false, pm: 0, eve: 0, eveMode: "rooms",
+          tipCash: "", tipWx: "", note: "", other: [],
+          roomPrice: settings.roomPrice, basePay: settings.basePay, isNew: true
+        };
+        document.getElementById("form-title").textContent = form.isNew ? "记一笔" : "改这一天";
+        document.getElementById("f-date").value = dateStr;
+        setDutyUI(form.duty);
+        document.getElementById("f-tip-cash").value = form.tipCash;
+        document.getElementById("f-tip-wx").value = form.tipWx;
+        document.getElementById("f-note").value = form.note;
+        document.getElementById("btn-delete").style.display = form.isNew ? "none" : "";
+        renderOtherList();
+        showView("add");
+        renderFormCalc();
+      }
+      function renderFormCalc() {
+        if (!form) return;
+        document.getElementById("pm-val").textContent = form.pm;
+        document.getElementById("eve-val").textContent = form.eve;
+        var pmPay = form.duty ? shiftPay(form.pm, form.roomPrice, form.basePay) : 0;
+        var evPay = form.eveMode === "down" ? DOWN_PAY : form.eveMode === "fruit" ? FRUIT_PAY : form.eveMode === "rest" ? 0 : shiftPay(form.eve, form.roomPrice, form.basePay);
+        var evCyclePay = form.eveMode === "fruit" ? 0 : evPay;
+        document.getElementById("pm-pay").textContent = fmt(pmPay);
+        document.getElementById("eve-pay").textContent = fmt(evPay);
+        document.getElementById("block-pm").classList.toggle("disabled", !form.duty);
+        document.getElementById("pm-body").style.display = form.duty ? "" : "none";
+        document.querySelectorAll("#eve-seg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-eve-mode") === form.eveMode); });
+        document.getElementById("eve-body").style.display = form.eveMode === "rooms" ? "" : "none";
+        document.getElementById("eve-note").textContent = form.eveMode === "down" ? "下楼接待：固定 ¥120，不看包间，没有保底。" : form.eveMode === "fruit" ? "水果间出品（顶班）：固定 ¥120，不看包间；次月 3 号发，不计入本期薪资。" : form.eveMode === "rest" ? "晚上休息：¥0。注意和看包间 0 间（¥30）不一样。" : "看包间：0 间按保底 30，1 间起每间 80。";
+        var tips = (parseInt(form.tipCash, 10) || 0) + (parseInt(form.tipWx, 10) || 0);
+        var otherTotal = (form.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0);
+        var lines = [];
+        if (form.duty) lines.push("下午 " + form.pm + " 间 → " + fmt(pmPay));
+        if (form.eveMode === "down") lines.push("晚上下楼 → " + fmt(DOWN_PAY));
+        else if (form.eveMode === "fruit") lines.push("水果间 → ¥120（次月3号发，不计入本期）");
+        else if (form.eveMode === "rest") lines.push("晚上休息 → ¥0");
+        else lines.push("晚上 " + form.eve + " 间 → " + fmt(evPay));
+        (form.other || []).forEach(function (o) { if ((o.name || "").trim() || (parseInt(o.amount, 10) || 0)) lines.push("其他：" + (o.name || "其他收入") + " → " + fmt(parseInt(o.amount, 10) || 0)); });
+        var total = (form.duty ? pmPay : 0) + evCyclePay + otherTotal;
+        var html = lines.join(" ＋ ") + '<br><span class="total">薪资 ' + fmt(total) + "</span>";
+        if (form.eveMode === "fruit") html += ' <span class="fruit-note" style="font-weight:700;">水果间待发 ¥120（次月3号发）</span>';
+        if (otherTotal > 0) html += ' <span style="color:var(--ink2);font-weight:600;">（含其他收入 ' + fmt(otherTotal) + "）</span>";
+        if (tips > 0) html += ' <span class="tip-color" style="font-weight:700;">（小费 ' + fmt(tips) + "，不计入结算）</span>";
+        document.getElementById("calc-box").innerHTML = html;
+      }
+      function renderOtherList() {
+        var box = document.getElementById("other-list");
+        if (!box || !form) return;
+        var names = {};
+        Object.keys(records).forEach(function (k) { (records[k].other || []).forEach(function (o) { if (o.name) names[o.name] = 1; }); });
+        (form.other || []).forEach(function (o) { if (o.name) names[o.name] = 1; });
+        document.getElementById("other-names").innerHTML = Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
+        box.innerHTML = (form.other || []).map(function (o, i) {
+          return '<div class="other-row"><input type="text" data-other-name="' + i + '" list="other-names" placeholder="事项，如介绍费" value="' + esc(o.name || "") + '" aria-label="其他收入事项" /><input type="number" data-other-amt="' + i + '" inputmode="numeric" min="0" placeholder="金额" value="' + esc(o.amount === "" ? "" : o.amount) + '" aria-label="其他收入金额" /><button type="button" class="other-del" data-other-del="' + i + '" aria-label="删除这条其他收入">×</button></div>';
+        }).join("");
+        box.querySelectorAll("[data-other-name]").forEach(function (inp) { inp.addEventListener("input", function () { form.other[+inp.getAttribute("data-other-name")].name = inp.value; renderFormCalc(); }); });
+        box.querySelectorAll("[data-other-amt]").forEach(function (inp) { inp.addEventListener("input", function () { form.other[+inp.getAttribute("data-other-amt")].amount = inp.value; renderFormCalc(); }); });
+        box.querySelectorAll("[data-other-del]").forEach(function (b) { b.addEventListener("click", function () { form.other.splice(+b.getAttribute("data-other-del"), 1); renderOtherList(); renderFormCalc(); }); });
+      }
+      document.querySelectorAll("[data-step]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.getAttribute("data-step").split(":");
+          var key = parts[0], delta = parseInt(parts[1], 10);
+          form[key] = Math.max(0, Math.min(20, form[key] + delta));
+          renderFormCalc();
+        });
+      });
+      function setDutyUI(on) {
+        var b = document.getElementById("f-duty");
+        b.classList.toggle("on", !!on);
+        b.setAttribute("aria-checked", on ? "true" : "false");
+      }
+      document.getElementById("f-duty").addEventListener("click", function () {
+        form.duty = !form.duty; setDutyUI(form.duty); renderFormCalc();
+      });
+      document.querySelectorAll("#eve-seg button").forEach(function (b) {
+        b.addEventListener("click", function () { form.eveMode = b.getAttribute("data-eve-mode"); renderFormCalc(); });
+      });
+      document.getElementById("btn-add-other").addEventListener("click", function () {
+        if (!form) return;
+        form.other.push({ name: "", amount: "" }); renderOtherList(); renderFormCalc();
+      });
+      document.getElementById("f-date").addEventListener("change", function (e) {
+        if (e.target.value) openForm(e.target.value);
+      });
+      ["f-tip-cash", "f-tip-wx"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", function (e) {
+          form[id === "f-tip-cash" ? "tipCash" : "tipWx"] = e.target.value;
+          renderFormCalc();
+        });
+      });
+      document.getElementById("btn-save").addEventListener("click", function () {
+        if (!form || !form.date) return;
+        records[form.date] = {
+          duty: form.duty, pm: form.duty ? form.pm : 0, eve: form.eveMode === "rooms" ? form.eve : 0, eveMode: form.eveMode,
+          tipCash: parseInt(document.getElementById("f-tip-cash").value, 10) || 0,
+          tipWx: parseInt(document.getElementById("f-tip-wx").value, 10) || 0,
+          note: document.getElementById("f-note").value.trim(),
+          other: (form.other || []).filter(function (o) { return (o.name || "").trim() || (parseInt(o.amount, 10) || 0) > 0; }).map(function (o) { return { name: (o.name || "").trim() || "其他收入", amount: parseInt(o.amount, 10) || 0 }; }),
+          roomPrice: form.roomPrice, basePay: form.basePay
+        };
+        toast("已保存 " + niceDate(form.date) + " · " + fmt(recSalary(records[form.date])));
+        saveState();
+        showView("home");
+      });
+      document.getElementById("btn-delete").addEventListener("click", function () {
+        if (form && records[form.date]) { delete records[form.date]; saveState(); toast("已删除这一天"); }
+        showView("home");
+      });
+
+      /* ---------- 首页快捷操作 ---------- */
+      document.getElementById("btn-quick-add").addEventListener("click", function () {
+        var ts = todayStr(), r = records[ts];
+        if (!r) {
+          r = { duty: false, pm: 0, eve: 0, eveMode: "rooms", other: [], tipCash: 0, tipWx: 0, note: "", roomPrice: settings.roomPrice, basePay: settings.basePay };
+          records[ts] = r;
+        }
+        if (eveModeOf(r) !== "rooms") { toast(eveModeOf(r) === "down" ? "今晚下楼，不看包间" : eveModeOf(r) === "fruit" ? "今晚水果间，不看包间" : "今晚休息，不看包间"); return; }
+        r.eve = Math.min(20, r.eve + 1);
+        saveState();
+        toast("晚上 +1 间 · 今天 " + fmt(recSalary(r)));
+        renderHome();
+      });
+      document.getElementById("btn-today-edit").addEventListener("click", function () { openForm(todayStr()); });
+      function loadDemoData() {
+        // 载入一组示例记录（日期按今天往前推）。第一次打开无本地数据时用它当种子；
+        // 设置里点“载入示例”也会调它。
+        var tp = todayParts();
+        function rel(daysAgo, rec) {
+          var d = new Date(tp.y, tp.m - 1, tp.d - daysAgo);
+          records[ds(d.getFullYear(), d.getMonth() + 1, d.getDate())] = rec;
+        }
+        var base = { roomPrice: settings.roomPrice, basePay: settings.basePay, note: "", eveMode: "rooms", other: [] };
+        rel(6, Object.assign({}, base, { duty: false, pm: 0, eve: 2, tipCash: 0, tipWx: 0 }));
+        rel(5, Object.assign({}, base, { duty: true, pm: 0, eve: 1, tipCash: 0, tipWx: 0, note: "示例：下午空包 + 晚上 1 间 = 110" }));
+        rel(4, Object.assign({}, base, { duty: true, pm: 0, eve: 0, eveMode: "rest", tipCash: 0, tipWx: 0, note: "示例：下午值班 + 晚上休息 = 30" }));
+        rel(3, Object.assign({}, base, { duty: false, pm: 0, eve: 0, tipCash: 50, tipWx: 0, note: "示例：空包 + 现金小费" }));
+        rel(2, Object.assign({}, base, { duty: false, pm: 0, eve: 0, eveMode: "down", tipCash: 0, tipWx: 0, note: "示例：晚上下楼 = 120" }));
+        rel(7, Object.assign({}, base, { duty: false, pm: 0, eve: 0, eveMode: "fruit", tipCash: 0, tipWx: 0, note: "示例：水果间 = 120，次月发，本期 0" }));
+        rel(1, Object.assign({}, base, { duty: true, pm: 2, eve: 3, tipCash: 0, tipWx: 100, other: [{ name: "介绍费", amount: 50 }] }));
+        rel(0, Object.assign({}, base, { duty: false, pm: 0, eve: 1, tipCash: 0, tipWx: 0 }));
+      }
+      document.getElementById("btn-demo").addEventListener("click", function () {
+        loadDemoData();
+        saveState();
+        toast("示例已载入，去日历和结算看看");
+        renderHome();
+      });
+      document.getElementById("btn-clear").addEventListener("click", function () {
+        if (!confirm("确定清空全部记录吗？清空后本机保存的数据也会一起删掉。")) return;
+        records = {}; saveState(); toast("已清空全部记录"); renderHome();
+      });
+
+      /* ---------- 结算 ---------- */
+      function renderSettle() {
+        document.getElementById("settle-sub").textContent =
+          (settings.mode === "ten" ? "十天发：1–10、11–20、21–月底一期。" : "月发：每月一期。") +
+          "薪资不含小费，小费在括号里单独显示。其他收入计入薪资。";
+        // 收集需要展示的周期：有记录的月份 + 当前周期，倒序
+        var seen = {}, cycles = [];
+        function push(c) { var key = c.start; if (!seen[key]) { seen[key] = 1; cycles.push(c); } }
+        Object.keys(records).forEach(function (k) { push(cycleOf(k)); });
+        push(cycleOf(todayStr()));
+        cycles.sort(function (a, b) { return a.start < b.start ? 1 : -1; });
+        var cur = cycleOf(todayStr());
+        document.getElementById("cycle-list").innerHTML = cycles.map(function (c) {
+          var t = cycleTotals(c);
+          var isCur = c.start === cur.start;
+          var status = isCur ? '<span class="badge now">进行中</span>'
+            : (todayStr() > c.payday ? '<span class="badge">应已发放</span>' : '<span class="badge">待发薪</span>');
+          return '<div class="card"><div class="cycle-head"><span class="cycle-title">' + esc(c.label) + "</span>" + status + "</div>" +
+            '<div class="cycle-head" style="margin-top:8px;"><span class="small muted">' + niceDate(c.start) + " – " + niceDate(c.end) +
+            " · " + t.days + " 天" + (t.restDays ? " · 休息 " + t.restDays + " 天" : "") + " · " + t.rooms + ' 间</span>' +
+            '<span class="cycle-amt num">' + fmt(t.salary) + (t.tips > 0 ? ' <span class="paren">(' + t.tips + ")</span>" : "") + "</span></div>" +
+            '<div class="small muted" style="margin-top:6px;">预计 ' + niceDate(c.payday) + " 发薪（可能延迟）" +
+            (t.fruit > 0 ? " · 水果间 " + fmt(t.fruit) + "（次月3号发，不计入本期）" : "") +
+            (t.other > 0 ? " · 其他收入 " + fmt(t.other) + "（已计入薪资）" : "") +
+            (t.tips > 0 ? " · 小费现金 " + fmt(t.tipCash) + " / 微信 " + fmt(t.tipWx) + "，不计入薪资" : "") + "</div></div>";
+        }).join("");
+
+        var fruitGroups = fruitTotals();
+        document.getElementById("fruit-list").innerHTML = fruitGroups.length ? fruitGroups.map(function (g) {
+          var dayLabels = g.days.map(function (k) { var p = parseDS(k); return p.m + "月" + p.d + "日"; }).join("、");
+          return '<div class="card"><div class="cycle-head"><span class="cycle-title">' + esc(g.label) + "</span>" +
+            '<span class="cycle-amt num">' + fmt(g.total) + "</span></div>" +
+            '<div class="small muted" style="margin-top:6px;">来自 ' + dayLabels + "（共 " + g.days.length + " 天）· 不计入本期薪资</div></div>";
+        }).join("") : '<div class="empty" style="padding-top:0">还没有水果间记录。</div>';
+
+        var tp = todayParts(), rooms = 0, tips = 0, days = 0, sum = 0, best = 0;
+        Object.keys(records).forEach(function (k) {
+          var p = parseDS(k); if (p.y !== tp.y || p.m !== tp.m) return;
+          var r = records[k], s = recSalary(r);
+          rooms += recRooms(r); tips += recTips(r); if (!isWholeRest(r)) days += 1; sum += s;
+          if (s > best) best = s;
+        });
+        document.getElementById("stat-rooms").textContent = rooms + " 间";
+        document.getElementById("stat-tips").textContent = fmt(tips);
+        document.getElementById("stat-avg").textContent = days ? fmt(Math.round(sum / days)) : "¥0";
+        document.getElementById("stat-best").textContent = fmt(best);
+      }
+
+      /* ---------- 设置 ---------- */
+      function renderSettings() {
+        document.querySelectorAll("#mode-seg button").forEach(function (b) {
+          b.classList.toggle("on", b.getAttribute("data-mode") === settings.mode);
+        });
+        document.getElementById("mode-desc").textContent = settings.mode === "ten"
+          ? "十天发：1–10、11–20、21–月底各一期，发薪日约为 13 / 23 / 次月 3 号，周期结束后 3 天内，可能延迟。"
+          : "月发：每月 1 号到月底一期，发薪日约为次月 3 号。";
+        var rp = document.getElementById("set-room-price"), bp = document.getElementById("set-base-pay");
+        if (document.activeElement !== rp) rp.value = settings.roomPrice;
+        if (document.activeElement !== bp) bp.value = settings.basePay;
+      }
+      document.querySelectorAll("#mode-seg button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          settings.mode = b.getAttribute("data-mode");
+          saveState();
+          renderSettings(); renderHome();
+          toast(settings.mode === "ten" ? "已切换为十天发" : "已切换为月发");
+        });
+      });
+      document.getElementById("set-room-price").addEventListener("change", function (e) {
+        var v = parseInt(e.target.value, 10);
+        if (v >= 0) { settings.roomPrice = v; saveState(); toast("每间改为 " + fmt(v) + "（只影响新记录）"); }
+        renderSettings();
+      });
+      document.getElementById("set-base-pay").addEventListener("change", function (e) {
+        var v = parseInt(e.target.value, 10);
+        if (v >= 0) { settings.basePay = v; saveState(); toast("空包保底改为 " + fmt(v) + "（只影响新记录）"); }
+        renderSettings();
+      });
+      document.getElementById("btn-export").addEventListener("click", function () {
+        // 导出 JSON 备份：全部记录 + 设置，打包成文件下载
+        var payload = { v: 1, exportedAt: new Date().toISOString(), settings: settings, records: records };
+        var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = "记工资-备份-" + todayStr() + ".json";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        toast("备份已导出");
+      });
+
+      /* ---------- 启动 ---------- */
+      // 本机已有数据就读回；第一次打开（本地没数据）才载入示例当种子
+      if (!loadState()) { loadDemoData(); saveState(); }
+      renderHome();
+
+      /* 周期柱状图 + 今晚计数 */
+      document.getElementById("btn-minus").addEventListener("click", function () {
+        var r = records[todayStr()];
+        if (r && eveModeOf(r) === "rooms" && r.eve > 0) { r.eve -= 1; saveState(); toast("晚上 −1 间 · 今天 " + fmt(recSalary(r))); renderHome(); }
+      });
+      (function () {
+        var base = renderHome;
+        renderHome = function () {
+          base();
+          var ts = todayStr(), c = cycleOf(ts), a = parseDS(c.start), b = parseDS(c.end);
+          var n = b.d - a.d + 1, mx = 250, keys = [], i, k, r, h = "";
+          for (i = 0; i < n; i++) {
+            k = ds(a.y, a.m, a.d + i); keys.push(k);
+            if (records[k]) mx = Math.max(mx, recSalary(records[k]));
+          }
+          keys.forEach(function (k) {
+            var r = records[k];
+            h += '<i class="' + (k === ts ? "now " : "") + (k > ts ? "fut" : "") + '" style="height:' +
+              (r ? Math.max(Math.round(recSalary(r) / mx * 100), 8) : 3) + '%"></i>';
+          });
+          document.getElementById("cycle-chart").innerHTML = h;
+          document.getElementById("chart-start").textContent = niceDate(c.start) + " 起";
+          document.getElementById("hero-payday").textContent = "预计 " + niceDate(c.payday) + " 发薪";
+          var tr = records[ts];
+          var eveEl = document.getElementById("today-eve");
+          var eveSmall = eveEl.parentNode.querySelector("small");
+          eveEl.style.fontSize = "";
+          if (!tr) { eveEl.textContent = 0; if (eveSmall) eveSmall.textContent = "间"; }
+          else if (eveModeOf(tr) === "down") { eveEl.textContent = "下楼"; eveEl.style.fontSize = "44px"; if (eveSmall) eveSmall.textContent = "¥120"; }
+          else if (eveModeOf(tr) === "fruit") { eveEl.textContent = "水果间"; eveEl.style.fontSize = "40px"; if (eveSmall) eveSmall.textContent = "¥120·次月发"; }
+          else if (eveModeOf(tr) === "rest") { eveEl.textContent = "休息"; eveEl.style.fontSize = "44px"; if (eveSmall) eveSmall.textContent = "¥0"; }
+          else { eveEl.textContent = tr.eve; if (eveSmall) eveSmall.textContent = "间"; }
+          document.getElementById("btn-quick-add").disabled = !!(tr && eveModeOf(tr) !== "rooms");
+          document.getElementById("btn-minus").disabled = !!(tr && eveModeOf(tr) !== "rooms");
+        };
+        renderHome();
+      })();
+      /* 动效：数字滚动、柱子生长、数值弹跳 */
+      (function () {
+        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var prevSalary = 0, prevEve = null, chartPlay = true, chartTimer = null;
+        function tween(el, from, to, f) {
+          el._tk = (el._tk || 0) + 1;
+          var tk = el._tk;
+          if (reduce || from === to) { el.textContent = f(to); return; }
+          var t0 = performance.now(), dur = 650;
+          (function step(t) {
+            if (el._tk !== tk) return;
+            var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+            el.textContent = f(Math.round(from + (to - from) * e));
+            if (p < 1) requestAnimationFrame(step);
+          })(t0);
+        }
+        function bump(el) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+
+        var sv = showView;
+        showView = function (n) { if (n === "home") chartPlay = true; sv(n); };
+
+        var rh = renderHome;
+        renderHome = function () {
+          rh();
+          var ts = todayStr(), sal = cycleTotals(cycleOf(ts)).salary, eve = records[ts] ? records[ts].eve : 0;
+          tween(document.getElementById("hero-salary"), prevSalary, sal, fmt);
+          prevSalary = sal;
+          if (prevEve !== null && prevEve !== eve) bump(document.getElementById("today-eve"));
+          prevEve = eve;
+          var ch = document.getElementById("cycle-chart");
+          Array.prototype.forEach.call(ch.children, function (b, i) { b.style.setProperty("--i", i); });
+          if (chartPlay && !reduce) {
+            chartPlay = false;
+            ch.classList.remove("play"); void ch.offsetWidth; ch.classList.add("play");
+            clearTimeout(chartTimer);
+            chartTimer = setTimeout(function () { ch.classList.remove("play"); }, 1600);
+          }
+        };
+
+        var rf = renderFormCalc;
+        renderFormCalc = function () {
+          var a = document.getElementById("pm-val").textContent, b = document.getElementById("eve-val").textContent;
+          rf();
+          ["pm-val", "eve-val"].forEach(function (id, i) {
+            var el = document.getElementById(id);
+            if (el.textContent !== (i ? b : a)) bump(el);
+          });
+        };
+        renderHome();
+      })();
+    </script>
+</body>
+</html>
