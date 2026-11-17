@@ -542,8 +542,8 @@ textarea{resize:vertical;min-height:54px;line-height:1.5}
   width:9px;height:9px;border-radius:50%;
   background:var(--bg);border:2px solid var(--ink3);
 }
-#cycle-list .card:first-child{border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
-#cycle-list .card:first-child::after{
+#cycle-list .card.cur{border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
+#cycle-list .card.cur::after{
   background:var(--accent);border-color:var(--accent);
   animation:ping 2.4s ease-out infinite;
 }
@@ -569,6 +569,7 @@ textarea{resize:vertical;min-height:54px;line-height:1.5}
 }
 .badge.now{background:var(--accent);color:var(--on-accent)}
 .badge.wait{background:var(--fruit-soft);color:var(--fruit)}
+.badge.empty{background:transparent;border:1px solid var(--line-strong);color:var(--ink3)}
 
 .att-row{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -1516,24 +1517,32 @@ function renderSettle() {
   var seen = {}, cycles = [];
   function push(c) { var key = c.start; if (!seen[key]) { seen[key] = 1; cycles.push(c); } }
   Object.keys(records).forEach(function (k) { push(cycleOf(k)); });
-  push(cycleOf(todayStr()));
   var tp0 = todayParts();
-  push(cycleOf(ds(tp0.y, tp0.m, daysInMonth(tp0.y, tp0.m))));
-  cycles.sort(function (a, b) { return a.start < b.start ? 1 : -1; });
+  if (settings.mode === "ten") {
+    // 本月三个周期不管有没有记录都显示
+    push(cycleOf(ds(tp0.y, tp0.m, 1)));
+    push(cycleOf(ds(tp0.y, tp0.m, 11)));
+    push(cycleOf(ds(tp0.y, tp0.m, 21)));
+  } else {
+    push(cycleOf(todayStr()));
+  }
+  cycles.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
   var cur = cycleOf(todayStr());
 
   document.getElementById("cycle-list").innerHTML = cycles.map(function (c) {
     var t = cycleTotals(c);
     var isCur = c.start === cur.start;
+    var hasRec = Object.keys(records).some(function (k) { return inCycle(k, c); });
     var status = isCur ? '<span class="badge now">进行中</span>'
       : (todayStr() > c.payday ? '<span class="badge">应已发放</span>' : '<span class="badge wait">待发薪</span>');
+    if (!hasRec) status += '<span class="badge empty">无记录</span>';
     var canAtt = settings.mode === "month" || parseDS(c.start).d === 21;
     var mk = monthKeyOf(c.start), attOn = hasAtt(mk);
     var attAmt = attOn ? (+attendance[mk] || 0) : (settings.attendanceBonus || 0);
-    return '<div class="card">' +
+    return '<div class="card' + (isCur ? " cur" : "") + '">' +
       '<div class="cycle-head"><span class="cycle-title">' + esc(c.label) + "</span>" + status + "</div>" +
       '<div class="cycle-mid"><span class="cycle-meta">' + niceDate(c.start) + " – " + niceDate(c.end) +
-      "<br>" + t.days + " 天" + (t.restDays ? " · 休息 " + t.restDays + " 天" : "") + " · " + t.rooms + ' 间</span>' +
+      "<br>" + (hasRec ? t.days + " 天" + (t.restDays ? " · 休息 " + t.restDays + " 天" : "") + " · " + t.rooms + " 间" : "还没有记录") + '</span>' +
       '<span class="cycle-amt num">' + fmt(t.salary) + (t.tips > 0 ? ' <span class="paren">(' + t.tips + ")</span>" : "") + "</span></div>" +
       '<div class="cycle-foot">预计 ' + niceDate(c.payday) + " 发薪（可能延迟）" +
       (t.attendance > 0 ? ' · <span style="color:var(--accent);font-weight:700">全勤 ' + fmt(t.attendance) + "（已计入本期）</span>" : "") +
