@@ -797,7 +797,7 @@ nav.tabbar{
       </div>
       <div class="eve-seg" id="eve-seg">
         <button type="button" data-eve-mode="rooms">看包间<span class="seg-sub">按间数 / 保底</span></button>
-        <button type="button" data-eve-mode="down">下楼 ¥120<span class="seg-sub">固定计入本期</span></button>
+        <button type="button" data-eve-mode="down">下楼 ¥100<span class="seg-sub">固定计入本期</span></button>
         <button type="button" data-eve-mode="fruit">水果间 ¥120<span class="seg-sub">次月发</span></button>
         <button type="button" data-eve-mode="rest">休息 ¥0<span class="seg-sub">晚上不上班</span></button>
       </div>
@@ -1006,7 +1006,8 @@ function esc(s) {
 
 /* ---------- 状态（内存） ---------- */
 var settings = { mode: "ten", roomPrice: 80, basePay: 30, attendanceBonus: 500 };
-var DOWN_PAY = 120;
+var DOWN_PAY = 100;
+var DOWN_PAY_OLD = 120;
 var FRUIT_PAY = 120;
 var attendance = {};
 var records = {};
@@ -1047,9 +1048,10 @@ function loadState() {
 /* ---------- 计薪 ---------- */
 function shiftPay(n, roomPrice, basePay) { return n <= 0 ? basePay : n * roomPrice; }
 function eveModeOf(r) { if (r.eveMode) return r.eveMode; if (r.downstairs) return "down"; if (r.rest) return "rest"; return "rooms"; }
+function downPayOf(r) { return (r && r.downPay !== undefined && r.downPay !== null) ? r.downPay : DOWN_PAY_OLD; }
 function evePay(r) {
   var m = eveModeOf(r);
-  if (m === "down") return DOWN_PAY;
+  if (m === "down") return downPayOf(r);
   if (m === "fruit") return FRUIT_PAY;
   if (m === "rest") return 0;
   return shiftPay(r.eve, r.roomPrice, r.basePay);
@@ -1339,11 +1341,11 @@ function openForm(dateStr) {
     date: dateStr, duty: !!r.duty, pm: r.pm || 0, eve: r.eve || 0, eveMode: eveModeOf(r),
     tipCash: r.tipCash || "", tipWx: r.tipWx || "", note: r.note || "",
     other: (r.other || []).map(function (o) { return { name: o.name || "", amount: o.amount || "" }; }),
-    roomPrice: r.roomPrice, basePay: r.basePay, isNew: false
+    roomPrice: r.roomPrice, basePay: r.basePay, downPay: eveModeOf(r) === "down" ? downPayOf(r) : undefined, isNew: false
   } : {
     date: dateStr, duty: false, pm: 0, eve: 0, eveMode: "rooms",
     tipCash: "", tipWx: "", note: "", other: [],
-    roomPrice: settings.roomPrice, basePay: settings.basePay, isNew: true
+    roomPrice: settings.roomPrice, basePay: settings.basePay, downPay: DOWN_PAY, isNew: true
   };
   document.getElementById("form-title").textContent = form.isNew ? "记一笔" : "改这一天";
   document.getElementById("f-date").value = dateStr;
@@ -1361,7 +1363,7 @@ function renderFormCalc() {
   document.getElementById("pm-val").textContent = form.pm;
   document.getElementById("eve-val").textContent = form.eve;
   var pmPay = form.duty ? shiftPay(form.pm, form.roomPrice, form.basePay) : 0;
-  var evPay = form.eveMode === "down" ? DOWN_PAY : form.eveMode === "fruit" ? FRUIT_PAY : form.eveMode === "rest" ? 0 : shiftPay(form.eve, form.roomPrice, form.basePay);
+  var evPay = form.eveMode === "down" ? downPayOf(form) : form.eveMode === "fruit" ? FRUIT_PAY : form.eveMode === "rest" ? 0 : shiftPay(form.eve, form.roomPrice, form.basePay);
   var evCyclePay = form.eveMode === "fruit" ? 0 : evPay;
   document.getElementById("pm-pay").textContent = fmt(pmPay);
   document.getElementById("eve-pay").textContent = fmt(evPay);
@@ -1370,7 +1372,7 @@ function renderFormCalc() {
   document.querySelectorAll("#eve-seg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-eve-mode") === form.eveMode); });
   document.getElementById("eve-body").style.display = form.eveMode === "rooms" ? "" : "none";
   document.getElementById("eve-note").textContent = form.eveMode === "down"
-    ? "下楼接待：固定 ¥120，不看包间，没有保底。"
+    ? "下楼接待：固定 ¥" + downPayOf(form) + "，不看包间，没有保底。"
     : form.eveMode === "fruit"
       ? "水果间出品（顶班）：固定 ¥120，不看包间；次月 3 号发，不计入本期薪资。"
       : form.eveMode === "rest"
@@ -1381,7 +1383,7 @@ function renderFormCalc() {
   var otherTotal = (form.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0);
   var lines = [];
   if (form.duty) lines.push("下午 " + form.pm + " 间 → " + fmt(pmPay));
-  if (form.eveMode === "down") lines.push("晚上下楼 → " + fmt(DOWN_PAY));
+  if (form.eveMode === "down") lines.push("晚上下楼 → " + fmt(downPayOf(form)));
   else if (form.eveMode === "fruit") lines.push("水果间 → ¥120（次月3号发，不计入本期）");
   else if (form.eveMode === "rest") lines.push("晚上休息 → ¥0");
   else lines.push("晚上 " + form.eve + " 间 → " + fmt(evPay));
@@ -1432,7 +1434,7 @@ document.getElementById("f-duty").addEventListener("click", function () {
   form.duty = !form.duty; setDutyUI(form.duty); renderFormCalc();
 });
 document.querySelectorAll("#eve-seg button").forEach(function (b) {
-  b.addEventListener("click", function () { form.eveMode = b.getAttribute("data-eve-mode"); renderFormCalc(); });
+  b.addEventListener("click", function () { form.eveMode = b.getAttribute("data-eve-mode"); if (form.eveMode === "down" && (form.downPay === undefined || form.downPay === null)) form.downPay = DOWN_PAY; renderFormCalc(); });
 });
 document.getElementById("btn-add-other").addEventListener("click", function () {
   if (!form) return;
@@ -1455,7 +1457,7 @@ document.getElementById("btn-save").addEventListener("click", function () {
     tipWx: parseInt(document.getElementById("f-tip-wx").value, 10) || 0,
     note: document.getElementById("f-note").value.trim(),
     other: (form.other || []).filter(function (o) { return (o.name || "").trim() || (parseInt(o.amount, 10) || 0) > 0; }).map(function (o) { return { name: (o.name || "").trim() || "其他收入", amount: parseInt(o.amount, 10) || 0 }; }),
-    roomPrice: form.roomPrice, basePay: form.basePay
+    roomPrice: form.roomPrice, basePay: form.basePay, downPay: downPayOf(form)
   };
   toast("已保存 " + niceDate(form.date) + " · " + fmt(recSalary(records[form.date])));
   saveState();
@@ -1687,7 +1689,7 @@ document.getElementById("btn-minus").addEventListener("click", function () {
     if (!tr) {
       eveEl.textContent = 0; if (eveSmall) eveSmall.textContent = "间";
     } else if (eveModeOf(tr) === "down") {
-      eveEl.textContent = "下楼"; eveEl.style.fontSize = "28px"; if (eveSmall) eveSmall.textContent = "¥120";
+      eveEl.textContent = "下楼"; eveEl.style.fontSize = "28px"; if (eveSmall) eveSmall.textContent = "¥" + downPayOf(tr);
     } else if (eveModeOf(tr) === "fruit") {
       eveEl.textContent = "水果间"; eveEl.style.fontSize = "26px"; if (eveSmall) eveSmall.textContent = "¥120·次月发";
     } else if (eveModeOf(tr) === "rest") {
