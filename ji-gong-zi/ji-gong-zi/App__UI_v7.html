@@ -746,7 +746,7 @@ nav.tabbar{
       <div class="cal-grid" id="cal-wd"></div>
       <div class="cal-grid" id="cal-grid"></div>
       <div class="cal-legend">
-        <span><i class="dot"></i>预计发薪日（周期后3天内，可能延迟）</span>
+        <span><i class="dot"></i>预计发薪日（可能延迟）</span>
         <span><i class="dot-fruit"></i>水果间次月发</span>
       </div>
     </div>
@@ -1150,7 +1150,7 @@ function cycleOf(dateStr) {
   }
   if (p.d <= 10) return { start: ds(p.y, p.m, 1), end: ds(p.y, p.m, 10), payday: ds(p.y, p.m, 13), label: p.m + "月 1–10 日" };
   if (p.d <= 20) return { start: ds(p.y, p.m, 11), end: ds(p.y, p.m, 20), payday: ds(p.y, p.m, 23), label: p.m + "月 11–20 日" };
-  var ny2 = p.m === 12 ? p.y + 1 : p.y, nm2 = p.m === 12 ? 1 : p.m + 1;
+  var ny2 = p.m >= 11 ? p.y + 1 : p.y, nm2 = p.m === 11 ? 1 : p.m === 12 ? 2 : p.m + 2;
   return { start: ds(p.y, p.m, 21), end: ds(p.y, p.m, last), payday: ds(ny2, nm2, 3), label: p.m + "月 21–" + last + " 日" };
 }
 function inCycle(dateStr, c) { return dateStr >= c.start && dateStr <= c.end; }
@@ -1608,7 +1608,7 @@ function renderSettings() {
     b.classList.toggle("on", b.getAttribute("data-mode") === settings.mode);
   });
   document.getElementById("mode-desc").textContent = settings.mode === "ten"
-    ? "十天发：1–10、11–20、21–月底各一期，发薪日约为 13 / 23 / 次月 3 号（周期结束后 3 天内，可能延迟）。"
+    ? "十天发：1–10、11–20、21–月底各一期，发薪日约为 13 / 23 / 下下月 3 号（可能延迟）。"
     : "月发：每月 1 号到月底一期，发薪日约为次月 3 号。";
   var rp = document.getElementById("set-room-price"), bp = document.getElementById("set-base-pay");
   if (document.activeElement !== rp) rp.value = settings.roomPrice;
