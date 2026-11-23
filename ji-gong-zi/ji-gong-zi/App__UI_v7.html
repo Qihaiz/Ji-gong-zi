@@ -785,6 +785,13 @@ nav.tabbar{
           <span class="unit">间</span>
           <button type="button" data-step="pm:1" aria-label="下午增加一间">+</button>
         </div>
+        <div class="stepper" style="margin-top:10px">
+          <span class="small" style="color:var(--ink2);font-weight:600">其中招待</span>
+          <button type="button" data-step="pmHosted:-1" aria-label="下午招待减少一间">−</button>
+          <span class="val num" id="pm-hosted-val">0</span>
+          <span class="unit">间</span>
+          <button type="button" data-step="pmHosted:1" aria-label="下午招待增加一间">+</button>
+        </div>
       </div>
     </div>
 
@@ -811,6 +818,13 @@ nav.tabbar{
           <span class="val num" id="eve-val">0</span>
           <span class="unit">间</span>
           <button type="button" data-step="eve:1" aria-label="晚上增加一间">+</button>
+        </div>
+        <div class="stepper" style="margin-top:10px">
+          <span class="small" style="color:var(--ink2);font-weight:600">其中招待</span>
+          <button type="button" data-step="hosted:-1" aria-label="晚上招待减少一间">−</button>
+          <span class="val num" id="hosted-val">0</span>
+          <span class="unit">间</span>
+          <button type="button" data-step="hosted:1" aria-label="晚上招待增加一间">+</button>
         </div>
       </div>
       <div class="eve-callout" id="eve-note"></div>
@@ -1009,6 +1023,7 @@ var settings = { mode: "ten", roomPrice: 80, basePay: 30, attendanceBonus: 500 }
 var DOWN_PAY = 100;
 var DOWN_PAY_OLD = 120;
 var FRUIT_PAY = 120;
+var HOSTED_PAY = 50;
 var attendance = {};
 var records = {};
 var calCursor = todayParts();
@@ -1046,7 +1061,12 @@ function loadState() {
 }
 
 /* ---------- 计薪 ---------- */
-function shiftPay(n, roomPrice, basePay) { return n <= 0 ? basePay : n * roomPrice; }
+function shiftPay(n, roomPrice, basePay, hosted) {
+  var h = Math.max(0, Math.min(hosted || 0, n));
+  if (n <= 0) return basePay;
+  if (n === 1) return roomPrice;
+  return (n - h) * roomPrice + h * HOSTED_PAY;
+}
 function eveModeOf(r) { if (r.eveMode) return r.eveMode; if (r.downstairs) return "down"; if (r.rest) return "rest"; return "rooms"; }
 function downPayOf(r) { return (r && r.downPay !== undefined && r.downPay !== null) ? r.downPay : DOWN_PAY_OLD; }
 function evePay(r) {
@@ -1054,7 +1074,7 @@ function evePay(r) {
   if (m === "down") return downPayOf(r);
   if (m === "fruit") return FRUIT_PAY;
   if (m === "rest") return 0;
-  return shiftPay(r.eve, r.roomPrice, r.basePay);
+  return shiftPay(r.eve, r.roomPrice, r.basePay, r.hosted);
 }
 function eveCyclePay(r) {
   if (eveModeOf(r) === "fruit") return 0;
@@ -1064,7 +1084,7 @@ function fruitPay(r) { return eveModeOf(r) === "fruit" ? FRUIT_PAY : 0; }
 function recOther(r) { return (r.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0); }
 function recRoomSalary(r) {
   var total = eveCyclePay(r);
-  if (r.duty) total += shiftPay(r.pm, r.roomPrice, r.basePay);
+  if (r.duty) total += shiftPay(r.pm, r.roomPrice, r.basePay, r.pmHosted);
   return total;
 }
 function recSalary(r) { return recRoomSalary(r) + recOther(r); }
@@ -1341,11 +1361,11 @@ function openForm(dateStr) {
     date: dateStr, duty: !!r.duty, pm: r.pm || 0, eve: r.eve || 0, eveMode: eveModeOf(r),
     tipCash: r.tipCash || "", tipWx: r.tipWx || "", note: r.note || "",
     other: (r.other || []).map(function (o) { return { name: o.name || "", amount: o.amount || "" }; }),
-    roomPrice: r.roomPrice, basePay: r.basePay, downPay: eveModeOf(r) === "down" ? downPayOf(r) : undefined, isNew: false
+    roomPrice: r.roomPrice, basePay: r.basePay, downPay: eveModeOf(r) === "down" ? downPayOf(r) : undefined, pmHosted: r.pmHosted || 0, hosted: r.hosted || 0, isNew: false
   } : {
     date: dateStr, duty: false, pm: 0, eve: 0, eveMode: "rooms",
     tipCash: "", tipWx: "", note: "", other: [],
-    roomPrice: settings.roomPrice, basePay: settings.basePay, downPay: DOWN_PAY, isNew: true
+    roomPrice: settings.roomPrice, basePay: settings.basePay, downPay: DOWN_PAY, pmHosted: 0, hosted: 0, isNew: true
   };
   document.getElementById("form-title").textContent = form.isNew ? "记一笔" : "改这一天";
   document.getElementById("f-date").value = dateStr;
@@ -1362,8 +1382,10 @@ function renderFormCalc() {
   if (!form) return;
   document.getElementById("pm-val").textContent = form.pm;
   document.getElementById("eve-val").textContent = form.eve;
-  var pmPay = form.duty ? shiftPay(form.pm, form.roomPrice, form.basePay) : 0;
-  var evPay = form.eveMode === "down" ? downPayOf(form) : form.eveMode === "fruit" ? FRUIT_PAY : form.eveMode === "rest" ? 0 : shiftPay(form.eve, form.roomPrice, form.basePay);
+  document.getElementById("pm-hosted-val").textContent = form.pmHosted || 0;
+  document.getElementById("hosted-val").textContent = form.hosted || 0;
+  var pmPay = form.duty ? shiftPay(form.pm, form.roomPrice, form.basePay, form.pmHosted) : 0;
+  var evPay = form.eveMode === "down" ? downPayOf(form) : form.eveMode === "fruit" ? FRUIT_PAY : form.eveMode === "rest" ? 0 : shiftPay(form.eve, form.roomPrice, form.basePay, form.hosted);
   var evCyclePay = form.eveMode === "fruit" ? 0 : evPay;
   document.getElementById("pm-pay").textContent = fmt(pmPay);
   document.getElementById("eve-pay").textContent = fmt(evPay);
@@ -1377,16 +1399,16 @@ function renderFormCalc() {
       ? "水果间出品（顶班）：固定 ¥120，不看包间；次月 3 号发，不计入本期薪资。"
       : form.eveMode === "rest"
         ? "晚上休息：¥0。注意和看包间 0 间（¥" + form.basePay + "）不一样。"
-        : "看包间：0 间按保底 " + form.basePay + "，1 间起每间 " + form.roomPrice + "。";
+        : "看包间：0 间按保底 " + form.basePay + "，1 间起每间 " + form.roomPrice + "；招待 50 一间，只有一间招待时按 " + form.roomPrice + " 算。";
 
   var tips = (parseInt(form.tipCash, 10) || 0) + (parseInt(form.tipWx, 10) || 0);
   var otherTotal = (form.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0);
   var lines = [];
-  if (form.duty) lines.push("下午 " + form.pm + " 间 → " + fmt(pmPay));
+  if (form.duty) lines.push("下午 " + form.pm + " 间" + (form.pmHosted ? "（招待 " + form.pmHosted + " 间）" : "") + " → " + fmt(pmPay));
   if (form.eveMode === "down") lines.push("晚上下楼 → " + fmt(downPayOf(form)));
   else if (form.eveMode === "fruit") lines.push("水果间 → ¥120（次月3号发，不计入本期）");
   else if (form.eveMode === "rest") lines.push("晚上休息 → ¥0");
-  else lines.push("晚上 " + form.eve + " 间 → " + fmt(evPay));
+  else lines.push("晚上 " + form.eve + " 间" + (form.hosted ? "（招待 " + form.hosted + " 间）" : "") + " → " + fmt(evPay));
   (form.other || []).forEach(function (o) {
     if ((o.name || "").trim() || (parseInt(o.amount, 10) || 0)) {
       lines.push("其他：" + (o.name || "其他收入") + " → " + fmt(parseInt(o.amount, 10) || 0));
@@ -1422,6 +1444,8 @@ document.querySelectorAll("[data-step]").forEach(function (b) {
     var parts = b.getAttribute("data-step").split(":");
     var key = parts[0], delta = parseInt(parts[1], 10);
     form[key] = Math.max(0, Math.min(20, form[key] + delta));
+    form.pmHosted = Math.max(0, Math.min(form.pm, form.pmHosted || 0));
+    form.hosted = Math.max(0, Math.min(form.eve, form.hosted || 0));
     renderFormCalc();
   });
 });
@@ -1457,7 +1481,7 @@ document.getElementById("btn-save").addEventListener("click", function () {
     tipWx: parseInt(document.getElementById("f-tip-wx").value, 10) || 0,
     note: document.getElementById("f-note").value.trim(),
     other: (form.other || []).filter(function (o) { return (o.name || "").trim() || (parseInt(o.amount, 10) || 0) > 0; }).map(function (o) { return { name: (o.name || "").trim() || "其他收入", amount: parseInt(o.amount, 10) || 0 }; }),
-    roomPrice: form.roomPrice, basePay: form.basePay, downPay: downPayOf(form)
+    roomPrice: form.roomPrice, basePay: form.basePay, downPay: downPayOf(form), pmHosted: form.pmHosted || 0, hosted: form.hosted || 0
   };
   toast("已保存 " + niceDate(form.date) + " · " + fmt(recSalary(records[form.date])));
   saveState();
@@ -1658,7 +1682,9 @@ renderHome();
 document.getElementById("btn-minus").addEventListener("click", function () {
   var r = records[todayStr()];
   if (r && eveModeOf(r) === "rooms" && r.eve > 0) {
-    r.eve -= 1; saveState();
+    r.eve -= 1;
+    if ((r.hosted || 0) > r.eve) r.hosted = r.eve;
+    saveState();
     toast("晚上 −1 间 · 今天 " + fmt(recSalary(r)));
     renderHome();
   }
