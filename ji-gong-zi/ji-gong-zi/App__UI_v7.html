@@ -1065,8 +1065,13 @@ function loadState() {
 function shiftPay(n, roomPrice, basePay, hosted) {
   var h = Math.max(0, Math.min(hosted || 0, n));
   if (n <= 0) return basePay;
-  if (n === 1) return roomPrice;
-  return (n - h) * roomPrice + h * HOSTED_PAY;
+  if (n === 1 && h === 1) return roomPrice;
+  if (h >= 1) return (n - 1) * roomPrice + HOSTED_PAY;
+  return n * roomPrice;
+}
+function hostedNote(h) {
+  if (!h) return "";
+  return h > 1 ? "（招待 " + h + " 间，只 1 间按 50）" : "（招待 1 间）";
 }
 function eveModeOf(r) { if (r.eveMode) return r.eveMode; if (r.downstairs) return "down"; if (r.rest) return "rest"; return "rooms"; }
 function downPayOf(r) { return (r && r.downPay !== undefined && r.downPay !== null) ? r.downPay : DOWN_PAY_OLD; }
@@ -1400,16 +1405,16 @@ function renderFormCalc() {
       ? "水果间出品（顶班）：固定 ¥120，不看包间；次月 3 号发，不计入本期薪资。"
       : form.eveMode === "rest"
         ? "晚上休息：¥0。注意和看包间 0 间（¥" + form.basePay + "）不一样。"
-        : "看包间：0 间按保底 " + form.basePay + "，1 间起每间 " + form.roomPrice + "；招待 50 一间，只有一间招待时按 " + form.roomPrice + " 算。";
+        : "看包间：0 间按保底 " + form.basePay + "，1 间起每间 " + form.roomPrice + "。招待：每班只有一个按 50 算，其余招待都按 " + form.roomPrice + "；当班只有一个房还是招待时，按 " + form.roomPrice + " 算。";
 
   var tips = (parseInt(form.tipCash, 10) || 0) + (parseInt(form.tipWx, 10) || 0);
   var otherTotal = (form.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0);
   var lines = [];
-  if (form.duty) lines.push("下午 " + form.pm + " 间" + (form.pmHosted ? "（招待 " + form.pmHosted + " 间）" : "") + " → " + fmt(pmPay));
+  if (form.duty) lines.push("下午 " + form.pm + " 间" + hostedNote(form.pmHosted) + " → " + fmt(pmPay));
   if (form.eveMode === "down") lines.push("晚上下楼 → " + fmt(downPayOf(form)));
   else if (form.eveMode === "fruit") lines.push("水果间 → ¥120（次月3号发，不计入本期）");
   else if (form.eveMode === "rest") lines.push("晚上休息 → ¥0");
-  else lines.push("晚上 " + form.eve + " 间" + (form.hosted ? "（招待 " + form.hosted + " 间）" : "") + " → " + fmt(evPay));
+  else lines.push("晚上 " + form.eve + " 间" + hostedNote(form.hosted) + " → " + fmt(evPay));
   (form.other || []).forEach(function (o) {
     if ((o.name || "").trim() || (parseInt(o.amount, 10) || 0)) {
       lines.push("其他：" + (o.name || "其他收入") + " → " + fmt(parseInt(o.amount, 10) || 0));
