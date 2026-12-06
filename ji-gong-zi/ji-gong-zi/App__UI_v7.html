@@ -168,6 +168,76 @@ textarea{width:100%;min-height:75px;resize:vertical}
 .tabbar .segments .tab.on{background:transparent;box-shadow:none}
 #today-eve{display:inline-block}
 @media(prefers-reduced-motion:reduce){.tabbar .segments::before{transition:none}}
+
+/* Type and spacing pass: preserve the design, let mobile content wrap naturally. */
+:root { line-height: 1.5; }
+button, input, textarea { line-height: 1.35; }
+.opening { margin-block: 24px 25px; }
+.opening h1 { letter-spacing: 0; line-height: 1.22; margin-top: 7px; }
+.eyebrow,.mini { font-size: 14px; line-height: 1.48; }
+.description,#today-summary,.next-pay>span:nth-child(2)>span { font-size: 14px; line-height: 1.6; overflow-wrap:anywhere; }
+.shift-board { column-gap: 22px; padding-block: 17px; }
+.readout { gap: 10px; margin-block: 8px 12px; }
+#today-summary { color:var(--meta); max-width: 37ch; }
+.next-pay { gap: 12px; padding-block: 12px; min-height: 75px; }
+.next-pay>span:nth-child(2)>span { margin-top: 4px; }
+.rule-title { gap: 10px; margin-block: 24px 9px; }
+.rule-title h2 { letter-spacing: 0; line-height: 1.35; }
+.rec-row { grid-template-columns: 42px minmax(0,1fr) minmax(64px,auto); gap: 12px; padding-block: 13px; }
+.rec-mid { min-width:0; overflow-wrap:anywhere; }
+.rec-mid .t { font-size: 16px; line-height: 1.42; margin-bottom: 4px; }
+.rec-mid .s { font-size: 13px; line-height: 1.55; }
+.rec-date { align-self:start; padding-top: 4px; gap:5px; line-height:1.05; }
+.rec-date .w { font-size: 12px; }
+.rec-amt { align-self:start; gap:4px; font-size:16px; line-height:1.38; text-align:right; padding-top: 2px; }
+.rec-amt .fruit-tag,.rec-amt .paren { font-size:12px; line-height:1.4; }
+.cal-cell { min-height:69px; gap:3px; padding:6px 1px 5px; }
+.cal-cell .rm,.cal-cell .am,.cal-cell .fr-badge { font-size:10px; line-height:1.3; }
+.cal-notes { font-size:13px; line-height:1.45; }
+.spread-top { align-items:start; gap:12px; }
+.spread-side { font-size:13px; line-height:1.5; gap:4px; }
+.spread-amount { line-height:1.2; }
+.spread-stats,.stat-strip { gap:12px; font-size:13px; }
+.spread-stats b,.stat-strip b { margin-top:4px; line-height:1.35; }
+.cycle-head,.cycle-mid,.att-row { gap:8px; }
+.cycle-meta,.cycle-foot,.att-note { font-size:14px; line-height:1.58; overflow-wrap:anywhere; }
+.payout-lines :is(.card,.fruit-card) { padding-block:14px; }
+.form-article p,.preference p { font-size:14px; line-height:1.58; margin-top:6px; }
+.form-article + .form-article { margin-top:16px; padding-top:15px; }
+.form-section { padding-block:15px; }
+.mode-list button { min-height:56px; gap:8px; }
+.mode-list small { font-size:13px; line-height:1.45; }
+.mode-list strong { line-height:1.42; }
+.dock { gap:10px; }
+.dock-calc p,#calc-badges { font-size:12px; line-height:1.5; }
+.dock-calc strong { line-height:1.32; }
+@media (max-width:430px) {
+ .app-head,main { padding-inline: clamp(14px,4.8vw,21px); }
+ .opening h1 { font-size:clamp(34px,10.3vw,46px); }
+ .shift-board { grid-template-columns: minmax(0,1fr); row-gap:13px; }
+ .shift-actions { display:flex; gap:12px; justify-content:space-between; align-items:center; min-width:0; }
+ .secondary { gap:10px; }
+ .readout { font-size:clamp(48px,14vw,61px); }
+ .rec-row { grid-template-columns: minmax(29px,35px) minmax(0,1fr) minmax(60px,auto); column-gap:9px; }
+ .rec-amt { max-width:clamp(70px,23vw,98px); }
+ .spread-top { grid-template-columns:minmax(0,1fr); gap:6px; }
+ .spread-side { text-align:left; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px; }
+ #hero-payday { grid-column:1/-1; }
+ .form-section { grid-template-columns:minmax(0,1fr); gap:9px; }
+ .form-mark { padding-top:0; font-size:14px; }
+ .stepper { gap:8px; }
+}
+@media (max-width:355px) {
+ .rec-row { grid-template-columns:29px minmax(0,1fr) minmax(58px,auto); }
+ .rule-title { margin-top:20px; }
+ .date-field input { width:143px; }
+ .cal-cell .am .tp { display:inline; }
+}
+
+
+#today-summary > span { display:block; line-height:1.55; }
+#today-summary > .summary-note { margin-block-start:3px; font-size:13px; }
+
 </style></head>
 <body><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="defs"><defs><symbol id="g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3.5 1.8"/></symbol><symbol id="g-grid" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="4"/><path d="M8 3.5v3m8-3v3M4 10h16m-12 4h1m6 0h1"/></symbol><symbol id="g-list" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></symbol><symbol id="g-gear" viewBox="0 0 24 24"><path d="M5 8h14M5 16h14"/><circle cx="9" cy="8" r="2.5" fill="var(--paper)"/><circle cx="15" cy="16" r="2.5" fill="var(--paper)"/></symbol><symbol id="g-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="g-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="g-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol><symbol id="g-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol><symbol id="g-moon" viewBox="0 0 24 24"><path d="M20.5 14A8.8 8.8 0 0 1 10 3.4 8.7 8.7 0 1 0 20.5 14Z"/><path d="M17 5v4m-2-2h4"/></symbol><symbol id="g-spark" viewBox="0 0 24 24"><path d="M12 2c.5 6.2 3.8 9.5 10 10-6.2.5-9.5 3.8-10 10-.5-6.2-3.8-9.5-10-10 6.2-.5 9.5-3.8 10-10Z"/></symbol></defs></svg><div class="app" id="app"><header class="app-head"><div class="brand"><span class="emblem"><svg aria-hidden="true"><use href="#g-spark"/></svg></span><b>记工资</b><button type="button" class="round utility" aria-label="设置" onclick="showView('settings')"><svg aria-hidden="true"><use href="#g-gear"/></svg></button></div><div class="nav-slot"><nav class="tabbar" aria-label="主导航"><div class="segments"><button type="button" class="tab on" data-view="home">值班</button><button type="button" class="tab" data-view="cal">账本</button><button type="button" class="tab" data-view="settle">发薪</button></div><button type="button" aria-label="记一笔" class="round compose" id="tab-add"><svg aria-hidden="true"><use href="#g-plus"/></svg><span>记一笔</span></button></nav></div></header><main><section class="view active" id="view-home">
 <div class="opening"><span class="eyebrow" id="home-date-line">今天</span><h1>今晚值班<span aria-hidden="true">.</span></h1></div>
@@ -995,15 +1065,36 @@ document.getElementById("btn-minus").addEventListener("click", function () {
         {duration:225,easing:"cubic-bezier(.2,.7,.2,1)"});
     }
   };
+
+  function lineBreakShiftSummary() {
+    var box = document.getElementById("today-summary");
+    if (!box || box.children.length) return;
+    var text = box.textContent.trim();
+    if (!text.includes("（")) return;
+    var first = text.indexOf("（");
+    var parts = [text.slice(0, first).trim()];
+    (text.slice(first).match(/（[^）]+）/g) || []).forEach(function (part) {
+      parts.push(part.slice(1, -1).replace(/(\d+)月(\d+)(号|日)/g, "$1\u2060月\u2060$2\u2060$3"));
+    });
+    box.replaceChildren();
+    parts.forEach(function (part, i) {
+      var line = document.createElement("span");
+      if (i) line.className = "summary-note";
+      line.textContent = part;
+      box.appendChild(line);
+    });
+  }
   renderHome = function () {
     var number = document.getElementById("today-eve");
     var previous = number.textContent;
     redraw();
+    lineBreakShiftSummary();
     if (currentView !== "home" || previous === number.textContent) return;
     animate(number,[{opacity:.58,transform:"translateY(6px) scale(.96)"},{opacity:1,transform:"translateY(0) scale(1)"}],
       {duration:235,easing:"cubic-bezier(.17,.9,.31,1)"});
   };
   syncTabs(currentView);
+  lineBreakShiftSummary();
 })();
 </script>
 </body>
