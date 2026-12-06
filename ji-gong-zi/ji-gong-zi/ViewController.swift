@@ -1,21 +1,22 @@
 import UIKit
 import WebKit
-import UniformTypeIdentifiers
 
 /// 单页应用：全屏 WKWebView 加载打包进 App 的 App__UI_v7.html。
 /// 不联网、不登录、不推送；数据存在 WebView 的 localStorage 里，随 App 保留。
-/// 自动备份：每次退到后台，把最新数据写一份到用户挑的文件夹里（固定一个文件，每次盖掉重写）；
-/// 没挑文件夹时先写到 App 自己的“文稿”文件夹（在“文件”App 里可见）。
+/// 自动备份：每次退到后台，把最新数据写一份到用户挑的地方（固定一个文件，每次盖掉重写）；
+/// 没挑地方时先写到 App 自己的“文稿”文件夹（在“文件”App 里可见）。
+/// 挑地方用系统“存文件”的办法（选文件夹那步在新系统上点不动），记住的是那个文件的书签。
 class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
     private var webView: WKWebView!
     private var pendingDownloadURL: URL?
 
     // MARK: - 自动备份
     private let backupFileName = "记工资-自动备份.json"
-    private let backupBookmarkKey = "autoBackupFolderBookmark"
+    private let backupBookmarkKey = "autoBackupFileBookmark"
     private let backupFolderNameKey = "autoBackupFolderName"
     private let backupDeclinedKey = "autoBackupFolderDeclined"
     private let lastBackupKey = "autoBackupLastDate"
+    private var didPromptBackupLocation = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -61,17 +62,32 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
     }
 
-    // MARK: - 页面加载完成：同步备份状态，第一次用时请用户挑备份文件夹
+    // MARK: - 页面加载完成：同步备份状态，第一次用时请用户挑备份位置
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pushBackupStatus()
-        if backupFolderURL() == nil && !UserDefaults.standard.bool(forKey: backupDeclinedKey) {
+        if backupFileURL() == nil && !UserDefaults.standard.bool(forKey: backupDeclinedKey) && !didPromptBackupLocation {
+            didPromptBackupLocation = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
                 guard let self = self else { return }
-                if self.backupFolderURL() == nil && !UserDefaults.standard.bool(forKey: self.backupDeclinedKey) {
-                    self.presentBackupFolderPicker()
+                if self.backupFileURL() == nil && !UserDefaults.standard.bool(forKey: self.backupDeclinedKey) {
+                    self.promptBackupLocation()
                 }
             }
         }
+    }
+
+    /// 第一次用：先跟用户说清楚，再请他选一个备份位置（用“存文件”那个办法）
+    private func promptBackupLocation() {
+        let alert = UIAlertController(title: "自动备份", message: "每次退出，App 会把最新备份写到你选的地方，一个文件，每次覆盖。选一个 iCloud 文件夹（比如你那个记工资）最稳，就算 App 打不开，备份还在。", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "去选位置", style: .default) { [weak self] _ in
+            self?.presentBackupLocationPicker()
+        })
+        alert.addAction(UIAlertAction(title: "先存 App 里", style: .cancel) { [weak self] _ in
+            guard let self = self else { return }
+            UserDefaults.standard.set(true, forKey: self.backupDeclinedKey)
+            self.pushBackupStatus()
+        })
+        present(alert, animated: true)
     }
 
     // MARK: - 自动备份
@@ -81,7 +97,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     }
 
     /// 把最新数据写到备份文件。固定一个文件名，有旧的就盖掉，不会每天多一个文件。
-    private func writeBackup(completion: (() -> Void)? = nil) {
+    /// showResult=true 时（用户点了“立即备份一次”），弹一个框说清楚写好了没有、写到哪了。
+    private func writeBackup(showResult: Bool = false) {
         // 向系统多要一点后台时间，保证写完再被停掉（用户立刻划掉也不怕）
         var bgTask: UIBackgroundTaskIdentifier = .invalid
         bgTask = UIApplication.shared.beginBackgroundTask(withName: "auto-backup") {
@@ -93,43 +110,67 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
                 UIApplication.shared.endBackgroundTask(bgTask)
                 bgTask = .invalid
             }
-            completion?()
         }
         // getBackupJSON 在页面里，和手动导出的备份格式一模一样，导入能直接认
         webView.evaluateJavaScript("window.getBackupJSON()") { [weak self] result, error in
             guard let self = self else { finish(); return }
             defer { finish() }
-            guard error == nil, let json = result as? String, !json.isEmpty else { return }
-            let folder = self.backupFolderURL()
+            guard error == nil, let json = result as? String, !json.isEmpty else {
+                if showResult { self.showBackupResult(success: false, detail: "没拿到数据") }
+                return
+            }
+            let file = self.backupFileURL()
             var didAccess = false
-            if let folder = folder { didAccess = folder.startAccessingSecurityScopedResource() }
-            defer { if didAccess { folder?.stopAccessingSecurityScopedResource() } }
+            if let file = file { didAccess = file.startAccessingSecurityScopedResource() }
+            defer { if didAccess { file?.stopAccessingSecurityScopedResource() } }
             let dest: URL
-            if let folder = folder {
-                dest = folder.appendingPathComponent(self.backupFileName)
+            if let file = file {
+                dest = file
             } else if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                 dest = docs.appendingPathComponent(self.backupFileName)
             } else {
+                if showResult { self.showBackupResult(success: false, detail: "找不到保存位置") }
                 return
             }
             do {
                 try Data(json.utf8).write(to: dest, options: [.atomic])
                 UserDefaults.standard.set(Date(), forKey: self.lastBackupKey)
                 self.pushBackupStatus()
+                if showResult { self.showBackupResult(success: true, detail: self.describeDest(dest)) }
             } catch {
-                // 写失败就跳过，下次退出再写
+                if showResult { self.showBackupResult(success: false, detail: "写文件失败") }
             }
         }
     }
 
-    /// 读出用户挑过的备份文件夹（没有挑过返回 nil）
-    private func backupFolderURL() -> URL? {
+    /// 说清楚这次写到哪了，让用户在“文件”里能找到
+    private func describeDest(_ dest: URL) -> String {
+        if backupFileURL() != nil {
+            return "你选的「" + dest.deletingLastPathComponent().lastPathComponent + "」"
+        }
+        return "App 文稿（文件 → 我的 iPhone → 记工资）"
+    }
+
+    /// “立即备份一次”点完，弹框说清楚结果
+    private func showBackupResult(success: Bool, detail: String) {
+        let alert = UIAlertController(
+            title: success ? "已写好" : "没写上",
+            message: success
+                ? "备份在" + detail + "里，文件名：" + backupFileName
+                : "原因：" + detail + "，下次退出再试一次",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "好", style: .default))
+        present(alert, animated: true)
+    }
+
+    /// 读出用户挑过的备份文件（没有挑过返回 nil）
+    private func backupFileURL() -> URL? {
         guard let data = UserDefaults.standard.data(forKey: backupBookmarkKey) else { return nil }
         var stale = false
         do {
             let url = try URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
             if stale {
-                // 文件夹被移动/改名后书签失效，丢掉它，下次打开再请用户挑一次
+                // 文件被移动/改名/删掉后书签失效，丢掉它，下次打开再请用户挑一次
                 UserDefaults.standard.removeObject(forKey: backupBookmarkKey)
                 UserDefaults.standard.removeObject(forKey: backupFolderNameKey)
                 return nil
@@ -140,28 +181,47 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         }
     }
 
-    private func presentBackupFolderPicker() {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [UTType.folder])
-        picker.delegate = self
-        picker.allowsMultipleSelection = false
-        present(picker, animated: true)
+    /// 请用户选备份位置：用系统“存文件”的办法（就是手动导出备份时那个存文件的界面）。
+    /// 用户挑一个地方（比如 iCloud 里的“记工资”），系统会把第一份备份存到那儿；
+    /// App 记住这个文件的位置，以后每次退出都直接盖掉重写，不用再挑。
+    private func presentBackupLocationPicker() {
+        webView.evaluateJavaScript("window.getBackupJSON()") { [weak self] result, error in
+            guard let self = self else { return }
+            guard error == nil, let json = result as? String, !json.isEmpty else { return }
+            let temp = FileManager.default.temporaryDirectory.appendingPathComponent(self.backupFileName)
+            do {
+                try Data(json.utf8).write(to: temp, options: [.atomic])
+            } catch {
+                return
+            }
+            let picker = UIDocumentPickerViewController(forExporting: [temp], asCopy: true)
+            picker.delegate = self
+            self.present(picker, animated: true)
+        }
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first else { return }
+        let folderName = url.deletingLastPathComponent().lastPathComponent
         let gotAccess = url.startAccessingSecurityScopedResource()
         defer { if gotAccess { url.stopAccessingSecurityScopedResource() } }
         do {
-            // iOS 上选文件器给的 URL 本身就带访问权限，书签不用加 withSecurityScope（那是 macOS 才有的）
+            // iOS 上书签不用加 withSecurityScope（那是 macOS 才有的），直接用空选项
             let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             UserDefaults.standard.set(data, forKey: backupBookmarkKey)
-            UserDefaults.standard.set(url.lastPathComponent, forKey: backupFolderNameKey)
+            UserDefaults.standard.set(folderName, forKey: backupFolderNameKey)
             UserDefaults.standard.set(false, forKey: backupDeclinedKey)
+            // 这一份已经由系统存好了，记一笔上次备份时间
+            UserDefaults.standard.set(Date(), forKey: lastBackupKey)
             pushBackupStatus()
-            // 挑完马上写一份，用户立刻就能在文件夹里看到
-            writeBackup()
+            let alert = UIAlertController(title: "已选好位置", message: "以后每次退出，备份都会写到「" + folderName + "」里，文件名：" + backupFileName + "，每次覆盖。", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "好", style: .default))
+            present(alert, animated: true)
         } catch {
             // 存书签失败：保持现状，下次打开再问
+            let alert = UIAlertController(title: "没记住位置", message: "选好了但没存住，下次打开再选一次就行，备份先存 App 里。", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "好", style: .default))
+            present(alert, animated: true)
         }
     }
 
@@ -170,15 +230,15 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         pushBackupStatus()
     }
 
-    /// 把备份状态写回设置页（文件夹名 + 上次备份时间）
+    /// 把备份状态写回设置页（位置 + 上次备份时间）
     private func pushBackupStatus() {
         var text: String
-        if let name = UserDefaults.standard.string(forKey: backupFolderNameKey), backupFolderURL() != nil {
+        if let name = UserDefaults.standard.string(forKey: backupFolderNameKey), backupFileURL() != nil {
             text = "自动备份：已开启（" + name + "）"
         } else if UserDefaults.standard.bool(forKey: backupDeclinedKey) {
-            text = "自动备份：没选文件夹，先存 App 里，点“选备份文件夹”可以改到 iCloud"
+            text = "自动备份：没选位置，先存 App 里，点“选备份位置”可以改到 iCloud"
         } else {
-            text = "自动备份：还没选备份文件夹"
+            text = "自动备份：还没选备份位置"
         }
         if let last = UserDefaults.standard.object(forKey: lastBackupKey) as? Date {
             let f = DateFormatter()
@@ -196,10 +256,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     // MARK: - 页面消息（设置页：选备份文件夹 / 立即备份）
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "backup", let body = message.body as? String else { return }
-        if body == "pickFolder" {
-            presentBackupFolderPicker()
+        if body == "pickLocation" {
+            presentBackupLocationPicker()
         } else if body == "backupNow" {
-            writeBackup()
+            writeBackup(showResult: true)
         }
     }
 
