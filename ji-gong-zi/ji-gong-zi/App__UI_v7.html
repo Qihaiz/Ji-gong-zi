@@ -1,1101 +1,301 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><title>记工资</title><style>
-:root {
- color-scheme:light dark; --paper:#fff8ee;--ink:#261b2b;--meta:#594a5c;--rule:#6a4c6160;--soft:#eedfdd;
- --acid:#f25b3e;--red:#a6301c;--purple:#492185;--accent:var(--purple);--on-accent:#fff;--ink2:var(--meta);--bg:var(--paper);
- --tip:#315745;--fruit:#89520e;--glass:rgba(255,249,241,.76);--rim:rgba(255,255,255,.9);--veil:#76405b30;
- --dock-h:100px;--tabbar-h:0px;
- font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
-}
-@media(prefers-color-scheme:dark){:root{--paper:#241d2c;--ink:#fff3e7;--meta:#d5c2d5;--rule:#ead2e953;--soft:#3b3045;--acid:#ff8a6d;--red:#ffad98;--purple:#ddc3ff;--on-accent:#251532;--tip:#afe1b7;--fruit:#ffd28d;--glass:#49374acf;--rim:#ffe5f864;--veil:#0d041855}}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden}
-body{background:#35233e;color:var(--ink);font-size:16px}
-.app{height:100%;width:min(100%,600px);margin:auto;display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;background:var(--paper);padding-top:env(safe-area-inset-top,0px)}
-.app::before{content:"";pointer-events:none;position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse 80% 390px at 7% 0%,#e3b9f96b,transparent 86%),radial-gradient(ellipse 96% 415px at 106% 6%,#ffb0816c,transparent 82%);}
-@media(prefers-color-scheme:dark){.app::before{opacity:.32}}
-button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;-webkit-tap-highlight-color:transparent}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
-button:disabled{opacity:.42;cursor:default}
-svg{width:22px;height:22px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.defs,.sr{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px}
-.num{font-variant-numeric:tabular-nums}
-.app-head{flex:none;padding:0 clamp(15px,5vw,28px);z-index:5}
-.brand{height:57px;display:flex;align-items:center;gap:9px;font-size:15px;letter-spacing:.035em}
-.emblem{color:var(--red);width:21px;height:21px;display:inline-grid;place-items:center}
-.emblem svg{width:18px;height:18px}
-.round{display:inline-grid;place-items:center;padding:0;border-radius:50%;height:44px;width:44px;flex:none}
-.utility{margin-left:auto;border:0;background:none;color:var(--meta)}
-.nav-slot{height:62px;display:flex;align-items:flex-start}
-.tabbar{display:flex;width:100%;gap:8px;align-items:stretch}
-.segments,.compose,.mini-glass{border:1px solid var(--rim);background:var(--glass);box-shadow:inset 0 1px 1px var(--rim),0 5px 15px var(--veil);-webkit-backdrop-filter:blur(22px) saturate(165%);backdrop-filter:blur(22px) saturate(165%)}
-.segments{flex:1;min-width:0;display:flex;border-radius:999px;padding:4px;gap:2px;align-items:stretch}
-.segments button{min-width:0;flex:1;min-height:42px;border:0;border-radius:999px;background:transparent;color:var(--meta);padding:0 4px;font-size:14px;font-weight:680}
-.segments button.on{background:var(--paper);color:var(--purple);box-shadow:inset 0 1px 0 var(--rim),0 3px 7px var(--veil)}
-.compose{width:auto;height:auto;border-radius:999px;display:flex;padding:0 12px;gap:4px;color:var(--purple);font-size:13px;font-weight:750;white-space:nowrap}
-.compose svg{width:18px;height:18px}
-.native-liquid-glass .tabbar{visibility:hidden;pointer-events:none}
-main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 clamp(16px,5vw,28px) calc(28px + env(safe-area-inset-bottom,0px));scrollbar-width:thin}
-.view{display:none}.view.active{display:block}
-.opening{margin:19px 0 24px}
-.eyebrow,.mini{color:var(--meta);font-size:13px;font-weight:620}
-h1,h2,h3,p{margin:0}
-.opening h1{font-size:clamp(36px,11.5vw,58px);font-weight:800;letter-spacing:-.06em;line-height:1.14;margin-top:5px}
-.opening h1>span{color:var(--red);margin-left:2px}
-.description{font-size:14px;color:var(--meta);line-height:1.6;margin-top:8px;max-width:35ch}
-.shift-board{display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:10px;align-items:center;border-block:1px solid var(--rule);padding:15px 0}
-.shift-main{min-width:0}.shift-main .mini{color:var(--red)}
-.readout{font-size:clamp(47px,16vw,78px);font-weight:740;letter-spacing:-.065em;line-height:1;display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
-.readout small{font-size:15px;font-weight:650;letter-spacing:0;color:var(--meta);max-width:100%;overflow-wrap:anywhere}
-#today-summary{font-size:13px;line-height:1.45;color:var(--meta);overflow-wrap:anywhere}
-.shift-actions{display:grid;justify-items:stretch;gap:6px}
-.quick,.primary{border:0;background:var(--purple);color:var(--on-accent);font-weight:750;min-height:49px;border-radius:999px;padding:0 17px;white-space:nowrap}
-.quick{display:flex;align-items:center;justify-content:center;gap:5px;padding-inline:11px}
-.quick svg{width:20px;height:20px}
-.quick:active,.primary:active,.mini-glass:active,.compose:active{transform:scale(.965)}
-.secondary{display:flex;justify-content:space-between;align-items:center;gap:4px}
-.secondary .mini-glass{width:44px;height:44px;color:var(--purple)}
-.edit,.text-button{min-height:44px;border:0;background:transparent;color:var(--purple);padding:0 3px;font-size:14px;font-weight:690}
-.edit{padding-inline:2px}
-.next-pay{display:flex;gap:11px;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:10px 0;width:100%;min-height:69px}
-.next-pay>span:nth-child(2){flex:1;min-width:0}
-.next-pay strong,.next-pay>span:nth-child(2)>span{display:block}
-.next-pay>span:nth-child(2)>span{font-size:13px;margin-top:3px;color:var(--meta)}
-.next-icon{width:35px;height:35px;display:grid;place-items:center;color:var(--red);flex:none}
-.next-pay>svg{color:var(--meta);width:16px;height:16px}
-.rule-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:21px 0 7px;min-height:36px}
-.rule-title h2{font-size:22px;letter-spacing:-.035em;line-height:1.2}
-.journal,.payout-lines,.setting-list{border-top:1px solid var(--rule)}
-.rec-row{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) minmax(42px,max-content);align-items:center;gap:8px;text-align:left;width:100%;min-height:64px;padding:8px 0;border:0;border-bottom:1px solid var(--rule);background:transparent}
-.rec-row:active,.cal-cell:active{background:var(--soft)}
-.rec-date{display:flex;flex-direction:column;color:var(--red);line-height:1;gap:3px}
-.rec-date .d{font-size:24px;font-weight:720;letter-spacing:-.04em}
-.rec-date .w,.rec-mid .s{font-size:12px;color:var(--meta);line-height:1.35}
-.rec-mid .t{font-size:15px;font-weight:700;display:block;margin-bottom:3px}
-.rec-amt{text-align:right;display:grid;gap:2px;font-size:15px;font-weight:670;overflow-wrap:anywhere;max-width:114px}
-.fruit-tag,.fruit-note{color:var(--fruit)}.tip-color,.paren,.tp{color:var(--tip)}
-.rec-amt .fruit-tag,.rec-amt .paren{font-size:11px}
-.empty{min-height:62px;padding:12px 0;text-align:left;color:var(--meta);line-height:1.5;font-size:14px}
-.month-sheet{border-block:1px solid var(--rule)}
-.month-line{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0}
-.month-line b{font-size:22px;letter-spacing:-.05em}
-.month-line .text-button{margin-left:4px;font-size:13px}
-.pair{display:flex;gap:5px}
-.mini-glass{color:var(--purple)}
-.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
-.cal-wd{padding:10px 2px 6px;color:var(--meta);font-size:12px;text-align:center}
-.cal-cell{position:relative;min-height:61px;border:0;border-top:1px solid var(--rule);background:none;color:var(--ink);display:flex;gap:1px;align-items:center;flex-direction:column;justify-content:flex-start;padding:5px 0;overflow:hidden}
-.cal-cell .dn{border-radius:999px;width:23px;height:23px;display:grid;place-content:center;font-size:14px;font-weight:650}
-.cal-cell.today .dn{background:var(--purple);color:var(--on-accent)}
-.cal-cell.dim{opacity:.48}.cal-cell.rest .dn{color:var(--meta)}.cal-cell.rest.today .dn{color:var(--on-accent)}
-.cal-cell .rm,.cal-cell .am,.cal-cell .fr-badge{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.cal-cell .fr-badge{color:var(--fruit)}.cal-cell .am{font-weight:690}
-.paydot,.cal-notes i{width:5px;height:5px;border-radius:999px;background:var(--red)}
-.paydot{position:absolute;right:3px;top:6px}
-.cal-notes{display:flex;justify-content:space-between;gap:8px;padding:8px 0;color:var(--meta);font-size:12px}
-.cal-notes i{display:inline-block;margin-right:4px}
-.spread{padding:14px 0 12px;border-block:1px solid var(--rule)}
-.spread-top{display:grid;grid-template-columns:1fr minmax(110px,auto);align-items:end;gap:6px}
-.spread-amount{font-size:clamp(34px,12vw,62px);font-weight:750;letter-spacing:-.065em;line-height:1.12;overflow-wrap:anywhere}
-.spread-side{font-size:12px;text-align:right;display:grid;gap:3px;font-weight:650;color:var(--red)}
-#hero-tips,#hero-att{color:var(--tip)}
-#home-cycle-line{margin:6px 0 1px}
-.hair-chart{display:flex;align-items:end;gap:3px;height:38px;border-bottom:1px solid var(--rule);padding-bottom:4px}
-.hair-chart i{flex:1;border-radius:2px;background:var(--purple);opacity:.52}.hair-chart i.fut{background:var(--rule)}.hair-chart i.now{background:var(--red);opacity:1}
-#chart-start{margin-top:4px}
-.spread-stats,.stat-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px;font-size:12px;color:var(--meta)}
-.spread-stats b,.stat-strip b,.stat-v{display:block;font-size:17px;color:var(--ink);overflow-wrap:anywhere}
-.stat-strip{grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--rule)}
-.stat-strip>div{border-bottom:1px solid var(--rule);padding:7px 0}
-.payout-lines :is(.card,.fruit-card){border-bottom:1px solid var(--rule);padding:11px 0;background:none}
-.payout-lines .cur{border-left:3px solid var(--red);padding-left:8px}
-.cycle-head,.cycle-mid,.att-row{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
-.cycle-title,.att-label{font-size:16px;font-weight:710}
-.cycle-meta,.cycle-foot,.att-note{font-size:13px;color:var(--meta);line-height:1.45}
-.cycle-mid,.cycle-foot{margin-top:5px}
-.cycle-amt{font-size:24px;font-weight:740;letter-spacing:-.035em}
-.badge{font-size:11px;color:var(--meta);font-weight:720}.badge.now,.badge.wait{color:var(--red)}.badge.empty{padding:0;min-height:0}
-.att-row{border-top:1px dashed var(--rule);margin-top:8px;padding-top:5px}
-.compose-heading{margin-top:4px;margin-bottom:12px}.compose-heading .text-button svg{width:16px;height:16px}
-.date-field,.inline-field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:49px}
-.date-field{margin-top:7px;color:var(--meta);font-size:14px}
-input:not([type=file]),textarea{border:1px solid var(--rule);background:transparent;border-radius:9px;padding:8px;max-width:100%;font-size:16px;min-height:44px}
-input[type=date]{background:var(--paper);width:148px}
-.inline-field input{width:102px;text-align:right}.inline-field+.inline-field{margin-top:4px}
-textarea{width:100%;min-height:75px;resize:vertical}
-#view-add{padding-bottom:calc(var(--dock-h) + 12px)}
-.form-section{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:12px 0;border-top:1px solid var(--rule)}
-.form-mark{color:var(--red);font-weight:740;font-size:13px;padding-top:5px}
-.form-article h2{font-size:18px;letter-spacing:-.02em}
-.form-article p,.preference p{color:var(--meta);font-size:13px;line-height:1.5;margin-top:4px}
-.form-article+.form-article{border-top:1px dashed var(--rule);padding-top:11px;margin-top:11px}
-.split-label{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.switch{width:51px;height:44px;position:relative;border:0;background:none;flex:none}
-.switch .track{position:absolute;inset:7px 0;border:1px solid var(--rule);border-radius:999px;background:var(--soft);pointer-events:none}
-.switch .track::before{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;background:var(--paper);box-shadow:0 1px 5px var(--veil);transition:transform .17s}
-.switch.on .track{background:var(--purple);border-color:var(--purple)}.switch.on .track::before{transform:translateX(20px)}
-.mode-list{margin-top:6px}
-.mode-list button{width:100%;display:grid;grid-template-columns:15px 1fr auto;align-items:center;text-align:left;gap:6px;min-height:50px;background:none;border:0;border-bottom:1px solid var(--rule);padding:4px 0}
-.mode-list button .radio-dot{height:13px;width:13px;border-radius:50%;border:1px solid var(--purple)}
-.mode-list button.on .radio-dot{background:var(--purple);box-shadow:inset 0 0 0 2px var(--paper)}
-.mode-list strong,.mode-list small{display:block}.mode-list strong{font-size:15px}.mode-list small{font-size:12px;color:var(--meta)}.mode-list b{font-size:14px;color:var(--purple)}
-.value-label{color:var(--meta);font-size:13px;padding-top:8px}.value-label strong{color:var(--ink);font-size:17px}
-.stepper{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin:4px 0}
-.stepper output{min-width:23px;text-align:center;font-weight:750}.stepper .unit{font-size:13px;color:var(--meta)}
-.sub-step>.mini{margin-right:auto;white-space:nowrap}
-.other-row{display:flex;gap:4px;align-items:center;margin-top:4px}
-.other-row input[type=text]{flex:1;min-width:0}
-.other-row input[type=number]{width:68px;flex:none}
-.other-del{background:none;border:0;color:var(--red);width:40px;height:44px;flex:none}
-.dock{position:absolute;z-index:4;left:0;right:0;bottom:0;padding:8px clamp(13px,5vw,25px) calc(8px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:center;gap:7px;background:var(--glass);border-top:1px solid var(--rim);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%)}
-.dock-action{display:flex;gap:4px;flex:none}.dock-calc{flex:1;min-width:0}.dock-calc p,#calc-badges{font-size:11px;color:var(--meta);line-height:1.4;overflow-wrap:anywhere}.dock-calc strong{display:block;overflow-wrap:anywhere;font-size:19px}
-.preference{padding:13px 0;border-bottom:1px solid var(--rule)}.preference h3{font-size:16px;margin-bottom:5px}
-.settings-seg{max-width:270px}.settings-seg+.description{margin-top:8px}
-.action-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.secondary-button{background:none;border:1px solid var(--rule);border-radius:999px;color:var(--purple);min-height:45px;padding:0 10px;font-weight:650}
-.danger{color:var(--red)}
-.toast{z-index:7;position:absolute;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translate(-50%,8px);opacity:0;pointer-events:none;transition:.16s;max-width:calc(100% - 16px);width:max-content;text-align:center;background:var(--ink);color:var(--paper);border-radius:999px;padding:9px 14px;font-size:13px}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.bump{animation:bump .2s ease-out}@keyframes bump{from{transform:scale(.91)}to{transform:scale(1)}}
-@media(max-width:355px){.app-head,main{padding-inline:12px}.form-section{grid-template-columns:38px minmax(0,1fr);gap:5px}.readout{font-size:46px}.rec-amt{max-width:83px}.stepper{gap:4px}.quick{padding-inline:7px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-
-/* Moving selection is confined to the glass control. */
-.tabbar .segments{position:relative;isolation:isolate}
-.tabbar .segments::before{content:"";position:absolute;z-index:-1;inset:4px auto 4px 4px;width:calc((100% - 12px) / 3);border:1px solid var(--rim);border-radius:999px;background:var(--paper);box-shadow:0 3px 7px var(--veil);transform:translateX(calc(var(--nav-index,0) * (100% + 1px)));transition:transform .32s cubic-bezier(.22,.78,.24,1),opacity .17s}
-.tabbar .segments.no-selection::before{opacity:0}
-.tabbar .segments .tab.on{background:transparent;box-shadow:none}
-#today-eve{display:inline-block}
-@media(prefers-reduced-motion:reduce){.tabbar .segments::before{transition:none}}
-
-/* Type and spacing pass: preserve the design, let mobile content wrap naturally. */
-:root { line-height: 1.5; }
-button, input, textarea { line-height: 1.35; }
-.opening { margin-block: 24px 25px; }
-.opening h1 { letter-spacing: 0; line-height: 1.22; margin-top: 7px; }
-.eyebrow,.mini { font-size: 14px; line-height: 1.48; }
-.description,#today-summary,.next-pay>span:nth-child(2)>span { font-size: 14px; line-height: 1.6; overflow-wrap:anywhere; }
-.shift-board { column-gap: 22px; padding-block: 17px; }
-.readout { gap: 10px; margin-block: 8px 12px; }
-#today-summary { color:var(--meta); max-width: 37ch; }
-.next-pay { gap: 12px; padding-block: 12px; min-height: 75px; }
-.next-pay>span:nth-child(2)>span { margin-top: 4px; }
-.rule-title { gap: 10px; margin-block: 24px 9px; }
-.rule-title h2 { letter-spacing: 0; line-height: 1.35; }
-.rec-row { grid-template-columns: 42px minmax(0,1fr) minmax(64px,auto); gap: 12px; padding-block: 13px; }
-.rec-mid { min-width:0; overflow-wrap:anywhere; }
-.rec-mid .t { font-size: 16px; line-height: 1.42; margin-bottom: 4px; }
-.rec-mid .s { font-size: 13px; line-height: 1.55; }
-.rec-date { align-self:start; padding-top: 4px; gap:5px; line-height:1.05; }
-.rec-date .w { font-size: 12px; }
-.rec-amt { align-self:start; gap:4px; font-size:16px; line-height:1.38; text-align:right; padding-top: 2px; }
-.rec-amt .fruit-tag,.rec-amt .paren { font-size:12px; line-height:1.4; }
-.cal-cell { min-height:69px; gap:3px; padding:6px 1px 5px; }
-.cal-cell .rm,.cal-cell .am,.cal-cell .fr-badge { font-size:10px; line-height:1.3; }
-.cal-notes { font-size:13px; line-height:1.45; }
-.spread-top { align-items:start; gap:12px; }
-.spread-side { font-size:13px; line-height:1.5; gap:4px; }
-.spread-amount { line-height:1.2; }
-.spread-stats,.stat-strip { gap:12px; font-size:13px; }
-.spread-stats b,.stat-strip b { margin-top:4px; line-height:1.35; }
-.cycle-head,.cycle-mid,.att-row { gap:8px; }
-.cycle-meta,.cycle-foot,.att-note { font-size:14px; line-height:1.58; overflow-wrap:anywhere; }
-.payout-lines :is(.card,.fruit-card) { padding-block:14px; }
-.form-article p,.preference p { font-size:14px; line-height:1.58; margin-top:6px; }
-.form-article + .form-article { margin-top:16px; padding-top:15px; }
-.form-section { padding-block:15px; }
-.mode-list button { min-height:56px; gap:8px; }
-.mode-list small { font-size:13px; line-height:1.45; }
-.mode-list strong { line-height:1.42; }
-.dock { gap:10px; }
-.dock-calc p,#calc-badges { font-size:12px; line-height:1.5; }
-.dock-calc strong { line-height:1.32; }
-@media (max-width:430px) {
- .app-head,main { padding-inline: clamp(14px,4.8vw,21px); }
- .opening h1 { font-size:clamp(34px,10.3vw,46px); }
- .shift-board { grid-template-columns: minmax(0,1fr); row-gap:13px; }
- .shift-actions { display:flex; gap:12px; justify-content:space-between; align-items:center; min-width:0; }
- .secondary { gap:10px; }
- .readout { font-size:clamp(48px,14vw,61px); }
- .rec-row { grid-template-columns: minmax(29px,35px) minmax(0,1fr) minmax(60px,auto); column-gap:9px; }
- .rec-amt { max-width:clamp(70px,23vw,98px); }
- .spread-top { grid-template-columns:minmax(0,1fr); gap:6px; }
- .spread-side { text-align:left; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px; }
- #hero-payday { grid-column:1/-1; }
- .form-section { grid-template-columns:minmax(0,1fr); gap:9px; }
- .form-mark { padding-top:0; font-size:14px; }
- .stepper { gap:8px; }
-}
-@media (max-width:355px) {
- .rec-row { grid-template-columns:29px minmax(0,1fr) minmax(58px,auto); }
- .rule-title { margin-top:20px; }
- .date-field input { width:143px; }
- .cal-cell .am .tp { display:inline; }
-}
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>记工资</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="记工资"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#e9edf8"><meta name="format-detection" content="telephone=no">
+<style>
+:root{--bg1:#e9edf8;--bg2:#f6efe9;--tx:#111418;--t2:#6b7280;--ac:#0a84ff;--ok:#1fa75a;--wa:#e8590c;--ln:rgba(60,60,67,.16);--gl:rgba(255,255,255,.52);--glb:rgba(255,255,255,.7);--hi:rgba(255,255,255,.85);--sh:0 8px 30px rgba(20,30,60,.14);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0d1020;--bg2:#1a1224;--tx:#f3f4f7;--t2:#9aa0ae;--ac:#4aa3ff;--ok:#43d18a;--wa:#ff9a5c;--ln:rgba(235,235,245,.16);--gl:rgba(40,44,60,.5);--glb:rgba(50,54,72,.72);--hi:rgba(255,255,255,.2);--sh:0 8px 30px rgba(0,0,0,.5);color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:env(safe-area-inset-top,0px);font-size:17px;-webkit-text-size-adjust:100%}@supports (font:-apple-system-body){html{font:-apple-system-body}}
+body{margin:0;min-height:100vh;font:400 1rem/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB",sans-serif;color:var(--tx);background:var(--bg1);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-synthesis:none;text-wrap:pretty;letter-spacing:.01em}b{font-weight:600}h1,.big{text-wrap:balance}
+body::before{content:"";position:fixed;inset:-10%;animation:drift 22s ease-in-out infinite;z-index:-1;background:radial-gradient(60% 40% at 15% 8%,#7aa7ff99,transparent),radial-gradient(55% 40% at 90% 30%,#ffb38a88,transparent),radial-gradient(60% 40% at 30% 95%,#9be3c488,transparent),linear-gradient(var(--bg1),var(--bg2))}
+body::after{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;backdrop-filter:blur(14px)}
+main{max-width:640px;margin:0 auto;padding:18px 22px 130px;animation:in .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+h1{font-size:34px;line-height:1.2;margin:14px 0 6px;letter-spacing:.02em;font-weight:700}
+.sub{color:var(--t2);font-size:.88rem;line-height:1.7;margin:0 0 20px}
+.big{font-size:64px;font-weight:600;letter-spacing:-1.5px;line-height:1.1;font-variant-numeric:tabular-nums}
+.big small{font-size:.42em;font-weight:500;margin-right:5px;vertical-align:.62em;opacity:.65;letter-spacing:0}
+.bump{animation:bump .3s}
+@keyframes bump{50%{transform:scale(1.06)}}
+.lab{font-size:13px;font-weight:500;color:var(--t2);letter-spacing:.06em;margin:32px 0 6px}
+.row{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:.5px solid var(--ln);cursor:pointer}
+.row:active{opacity:.55}
+.row .d{width:44px;text-align:center;line-height:1.1}.row .d b{font-size:24px;display:block}.row .d i{font-style:normal;font-size:13px;color:var(--t2)}
+.row .m{flex:1;min-width:0;overflow-wrap:anywhere}.row .m span{display:block;font-size:.82rem;line-height:1.55;color:var(--t2);margin-top:2px}
+.row .r{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:17px}.row .r span{display:block;font-size:13px;color:var(--ok);font-weight:500;margin-top:2px}
+.mute{color:var(--t2)}.fr{color:var(--wa)}
+.pill{background:linear-gradient(145deg,rgba(255,255,255,.4),rgba(255,255,255,.04) 45%,rgba(255,255,255,.16)),var(--gl);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:var(--sh),inset 0 1px 0 var(--hi);border:.5px solid var(--hi)}
+.stepper{display:flex;align-items:center;justify-content:center;gap:28px;margin:26px 0 8px}
+.stepper b{font-size:76px;min-width:100px;text-align:center;font-weight:600;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.rb{width:68px;height:68px;border-radius:50%;border:0;font-size:34px;color:var(--tx);cursor:pointer;transition:transform .15s}
+.rb:active{transform:scale(.88)}.rb:disabled{opacity:.3}
+.btn{border:0;border-radius:999px;padding:12px 22px;font-weight:600;font-size:16px;font-family:inherit;color:var(--tx);cursor:pointer}
+.btn.p{background:var(--ac);color:#fff}.btn.d{color:#e5484d}
+.btn:active{transform:scale(.96)}
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:2px;padding:6px;border-radius:999px;z-index:20;width:min(92vw,420px)}
+.tabs button{flex:1;border:0;background:none;border-radius:999px;padding:9px 0;font-weight:500;font-size:12px;font-family:inherit;color:var(--t2);display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;transition:background .25s,color .25s}
+.tabs button span{display:block;line-height:0;margin-bottom:3px}.tabs button{letter-spacing:.04em}.tabs button.on{background:var(--glb);color:var(--ac);box-shadow:inset 0 1px 0 var(--hi)}
+.seg{display:flex;padding:3px;border-radius:12px;background:var(--ln);margin:8px 0}
+.seg button{flex:1;border:0;background:none;padding:8px 2px;border-radius:10px;font-weight:500;font-size:14px;font-family:inherit;color:var(--tx);cursor:pointer;transition:.25s}
+.seg button.on{background:var(--glb);box-shadow:0 2px 8px rgba(0,0,0,.12),inset 0 1px 0 var(--hi)}
+.f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:.5px solid var(--ln)}
+.f label{flex:1}.f small{display:block;color:var(--t2);font-size:13px;line-height:1.4}
+input[type=number],input[type=text],input[type=date],textarea{font:inherit;color:var(--tx);background:var(--ln);border:0;border-radius:10px;padding:8px 10px;width:110px;text-align:right}
+input[type=text]{text-align:left;width:100%}textarea{width:100%;text-align:left;min-height:90px}
+input[switch]{accent-color:var(--ok);flex:none;font-size:17px}
 
 
-#today-summary > span { display:block; line-height:1.55; }
-#today-summary > .summary-note { margin-block-start:3px; font-size:13px; }
-
-</style></head>
-<body><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="defs"><defs><symbol id="g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3.5 1.8"/></symbol><symbol id="g-grid" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="4"/><path d="M8 3.5v3m8-3v3M4 10h16m-12 4h1m6 0h1"/></symbol><symbol id="g-list" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></symbol><symbol id="g-gear" viewBox="0 0 24 24"><path d="M5 8h14M5 16h14"/><circle cx="9" cy="8" r="2.5" fill="var(--paper)"/><circle cx="15" cy="16" r="2.5" fill="var(--paper)"/></symbol><symbol id="g-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="g-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="g-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol><symbol id="g-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol><symbol id="g-moon" viewBox="0 0 24 24"><path d="M20.5 14A8.8 8.8 0 0 1 10 3.4 8.7 8.7 0 1 0 20.5 14Z"/><path d="M17 5v4m-2-2h4"/></symbol><symbol id="g-spark" viewBox="0 0 24 24"><path d="M12 2c.5 6.2 3.8 9.5 10 10-6.2.5-9.5 3.8-10 10-.5-6.2-3.8-9.5-10-10 6.2-.5 9.5-3.8 10-10Z"/></symbol></defs></svg><div class="app" id="app"><header class="app-head"><div class="brand"><span class="emblem"><svg aria-hidden="true"><use href="#g-spark"/></svg></span><b>记工资</b><button type="button" class="round utility" aria-label="设置" onclick="showView('settings')"><svg aria-hidden="true"><use href="#g-gear"/></svg></button></div><div class="nav-slot"><nav class="tabbar" aria-label="主导航"><div class="segments"><button type="button" class="tab on" data-view="home">值班</button><button type="button" class="tab" data-view="cal">账本</button><button type="button" class="tab" data-view="settle">发薪</button></div><button type="button" aria-label="记一笔" class="round compose" id="tab-add"><svg aria-hidden="true"><use href="#g-plus"/></svg><span>记一笔</span></button></nav></div></header><main><section class="view active" id="view-home">
-<div class="opening"><span class="eyebrow" id="home-date-line">今天</span><h1>今晚值班<span aria-hidden="true">.</span></h1></div>
-<section class="shift-board" aria-label="今晚班次">
-<div class="shift-main"><p class="mini">晚班记录</p><div class="readout num" aria-live="polite"><span id="today-eve">0</span><small>间</small></div><p id="today-summary">今天还没记</p></div>
-<div class="shift-actions"><button type="button" class="quick" id="btn-quick-add" aria-label="晚上加一间"><svg aria-hidden="true"><use href="#g-plus"/></svg><span>加一间</span></button><div class="secondary"><button type="button" class="round mini-glass" id="btn-minus" aria-label="晚上减一间"><svg aria-hidden="true"><use href="#g-minus"/></svg></button><button type="button" id="btn-today-edit" class="edit">详情</button></div></div>
-</section>
-<button type="button" class="next-pay" onclick="showView('settle')"><span class="next-icon"><svg aria-hidden="true"><use href="#g-clock"/></svg></span><span><strong>发薪日历</strong><span>查看预计发薪与本期工资</span></span><svg aria-hidden="true"><use href="#g-right"/></svg></button>
-<div class="rule-title"><h2>记录流水</h2><button type="button" class="text-button" onclick="showView('cal')">全部记录</button></div><div id="recent-list" class="journal"></div>
-</section><section class="view" id="view-cal">
-<div class="opening"><span class="eyebrow">按日期查阅</span><h1>班次账本<span>.</span></h1></div>
-<section class="month-sheet" aria-label="月历"><div class="month-line"><div><b id="cal-title" class="num">本月</b><button id="cal-today-jump" type="button" class="text-button">回本月</button></div><div class="pair"><button type="button" class="round mini-glass" id="cal-prev" aria-label="上个月"><svg aria-hidden="true"><use href="#g-left"/></svg></button><button type="button" class="round mini-glass" id="cal-next" aria-label="下个月"><svg aria-hidden="true"><use href="#g-right"/></svg></button></div></div>
-<div class="cal-grid" id="cal-wd"></div><div class="cal-grid" id="cal-grid"></div><div class="cal-notes"><span><i></i>预计发薪日</span><span>水果间次月另发</span></div></section>
-<div class="rule-title"><h2 id="cal-list-title">本月明细</h2></div><div id="cal-list" class="journal"></div></section><section class="view" id="view-add">
-<div class="opening compose-heading"><button type="button" class="text-button" onclick="showView('home')"><svg aria-hidden="true"><use href="#g-left"/></svg> 返回值班</button><h1 id="form-title">记一笔</h1><label class="date-field"><span>记录日期</span><input type="date" id="f-date" aria-label="日期"></label></div>
-<div class="form-section"><div class="form-mark">班次</div><div class="form-content">
-<div class="form-article" id="block-pm"><div class="split-label"><div><h2>下午值班</h2><p>开启才算工资，0 间按保底</p></div><button type="button" id="f-duty" class="switch" role="switch" aria-checked="false" aria-label="下午值班"><span class="track"></span></button></div>
-<div id="pm-body"><div class="value-label">下午薪资 <strong class="num" id="pm-pay">¥30</strong></div><div class="stepper "><button type="button" class="round mini-glass" data-step="pm:-1" aria-label="下午减少一间"><svg aria-hidden="true"><use href="#g-minus"/></svg></button><output class="num" id="pm-val">0</output><span class="unit">间</span><button type="button" class="round mini-glass" data-step="pm:1" aria-label="下午增加一间"><svg aria-hidden="true"><use href="#g-plus"/></svg></button></div><div class="stepper sub-step"><span class="mini">其中招待</span><button type="button" class="round mini-glass" data-step="pmHosted:-1" aria-label="下午招待减少一间"><svg aria-hidden="true"><use href="#g-minus"/></svg></button><output class="num" id="pm-hosted-val">0</output><span class="unit">间</span><button type="button" class="round mini-glass" data-step="pmHosted:1" aria-label="下午招待增加一间"><svg aria-hidden="true"><use href="#g-plus"/></svg></button></div></div></div>
-<div class="form-article"><h2>晚上</h2><div id="eve-seg" class="mode-list" aria-label="晚上班次"><button type="button" data-eve-mode="rooms"><span class="radio-dot"></span><span><strong>看包间</strong><small>按间数 / 保底</small></span><b class="num"></b></button><button type="button" data-eve-mode="down"><span class="radio-dot"></span><span><strong>下楼接待</strong><small>固定计入本期</small></span><b class="num">¥100</b></button><button type="button" data-eve-mode="fruit"><span class="radio-dot"></span><span><strong>水果间</strong><small>次月单独发</small></span><b class="num">¥120</b></button><button type="button" data-eve-mode="rest"><span class="radio-dot"></span><span><strong>休息</strong><small>晚上不上班</small></span><b class="num">¥0</b></button></div><div id="eve-body"><div class="value-label">晚上薪资 <strong class="num" id="eve-pay">¥30</strong></div><div class="stepper "><button type="button" class="round mini-glass" data-step="eve:-1" aria-label="晚上减少一间"><svg aria-hidden="true"><use href="#g-minus"/></svg></button><output class="num" id="eve-val">0</output><span class="unit">间</span><button type="button" class="round mini-glass" data-step="eve:1" aria-label="晚上增加一间"><svg aria-hidden="true"><use href="#g-plus"/></svg></button></div><div class="stepper sub-step"><span class="mini">其中招待</span><button type="button" class="round mini-glass" data-step="hosted:-1" aria-label="晚上招待减少一间"><svg aria-hidden="true"><use href="#g-minus"/></svg></button><output class="num" id="hosted-val">0</output><span class="unit">间</span><button type="button" class="round mini-glass" data-step="hosted:1" aria-label="晚上招待增加一间"><svg aria-hidden="true"><use href="#g-plus"/></svg></button></div></div><p class="mode-note" id="eve-note"></p></div></div></div>
-<div class="form-section"><div class="form-mark">收入</div><div class="form-content">
-<div class="form-article"><h2>小费</h2><p>只记流水，不计入工资</p><label class="inline-field" for="f-tip-cash">现金小费<input type="number" id="f-tip-cash" inputmode="numeric" min="0" placeholder="0"></label><label class="inline-field" for="f-tip-wx">微信小费<input type="number" id="f-tip-wx" inputmode="numeric" min="0" placeholder="0"></label></div>
-<div class="form-article"><h2>其他收入</h2><p>计入本期工资，可填多笔</p><div id="other-list"></div><datalist id="other-names"></datalist><button type="button" class="text-button" id="btn-add-other"><svg aria-hidden="true"><use href="#g-plus"/></svg> 添加收入</button></div>
-</div></div>
-<div class="form-section"><div class="form-mark">备注</div><div class="form-content"><label class="sr" for="f-note">备注</label><textarea id="f-note" placeholder="例如：替谁顶班"></textarea></div></div>
-<div class="dock" id="add-dock"><div class="dock-calc"><p id="calc-breakdown">—</p><strong class="num" id="calc-total">薪资 ¥0</strong><div id="calc-badges"></div></div><div class="dock-action"><button type="button" id="btn-delete" class="text-button danger" style="display:none">删除</button><button type="button" class="primary" id="btn-save">保存</button></div></div>
-</section><section class="view" id="view-settle"><div class="opening"><span class="eyebrow">预计日期不等于已到账</span><h1>发薪日历<span>.</span></h1><p id="settle-sub" class="description"></p></div>
-<section class="spread" aria-label="本期工资"><div class="spread-top"><div><span class="mini">本期结算</span><div class="spread-amount num" id="hero-salary">¥0</div></div><div class="spread-side"><div id="hero-payday">—</div><div id="hero-tips"></div><div id="hero-att"></div></div></div>
-<div id="home-cycle-line" class="mini"></div><div id="cycle-chart" class="hair-chart" aria-hidden="true"></div><div id="chart-start" class="mini"></div>
-<div class="spread-stats"><span>包间<b id="hero-rooms">0 间</b></span><span>出勤<b id="hero-days">0 天</b></span><span><span id="hero-month-label">本月</span><b id="hero-month">¥0</b></span></div></section>
-<div class="rule-title"><h2>工资批次</h2></div><div class="payout-lines" id="cycle-list"></div>
-<div class="rule-title"><h2>水果间</h2><span class="mini">次月 3 日另发</span></div><div class="payout-lines" id="fruit-list"></div>
-<div class="rule-title"><h2>本月统计</h2></div><div class="stat-strip"><div>包间<b id="stat-rooms">0 间</b></div><div>小费<b id="stat-tips">¥0</b></div><div>上班日均<b id="stat-avg">¥0</b></div><div>最高一天<b id="stat-best">¥0</b></div></div></section><section class="view" id="view-settings"><div class="opening"><span class="eyebrow">工资规则和设备数据</span><h1>设置<span>.</span></h1><p class="description">新单价只影响之后的记录，旧记录按当时单价。</p></div>
-<div class="rule-title"><h2>计薪偏好</h2></div><div class="setting-list">
-<section class="preference"><h3>发薪周期</h3><div class="segments settings-seg" id="mode-seg"><button type="button" data-mode="ten">十天发</button><button type="button" data-mode="month">月发</button></div><p id="mode-desc"></p></section>
-<section class="preference"><label class="inline-field" for="set-room-price">每间包间<input id="set-room-price" type="number" min="0" inputmode="numeric"></label><label class="inline-field" for="set-base-pay">空包保底<input id="set-base-pay" type="number" min="0" inputmode="numeric"></label><label class="inline-field" for="set-att-bonus">全勤奖金<input id="set-att-bonus" type="number" min="0" inputmode="numeric"></label><p>全勤可在对应发薪批次开启，已开启的旧批次保留当时金额。</p></section></div>
-<div class="rule-title"><h2>备份与恢复</h2></div><div class="setting-list"><section class="preference"><h3>手动备份</h3><p>换机或卸载前先导出 JSON，之后可以导入恢复。</p><div class="action-grid"><button type="button" class="primary" id="btn-export">导出备份</button><button type="button" class="secondary-button" id="btn-import">导入备份</button></div><input type="file" hidden id="import-file" accept=".json,application/json"></section>
-<section class="preference"><h3>自动备份</h3><p>退出 App 时，会更新一份固定文件。</p><p id="auto-backup-status">还没选备份文件夹</p><div class="action-grid"><button type="button" class="secondary-button" id="btn-auto-backup-folder">选备份文件夹</button><button type="button" class="secondary-button" id="btn-auto-backup-now">立即备份</button></div></section></div>
-<div class="rule-title"><h2>清理数据</h2></div><button type="button" id="btn-clear" class="text-button danger">清空全部记录</button></section></main><div class="toast" id="toast" role="status"></div></div>
+.mini{display:flex;align-items:center;gap:10px}.mini button{width:34px;height:34px;border-radius:50%;border:0;font-size:20px;color:var(--tx);cursor:pointer}.mini b{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.28);animation:fd .25s}
+@keyframes fd{from{opacity:0}}
+.sp{width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:34px 34px 0 0;padding:20px 22px calc(24px + env(safe-area-inset-bottom,0px));background:var(--glb);animation:up .5s cubic-bezier(.2,1,.3,1)}
+@keyframes up{from{transform:translateY(100%)}}
+.sp h2{margin:4px 0 6px;font-size:24px}
+.pv{padding:12px 0;font-size:15px}.pv div{display:flex;justify-content:space-between;gap:10px}.pv .t{font-size:22px;font-weight:700;margin-top:6px}
+.dlg{margin:auto 22px;max-width:360px;border-radius:28px;padding:22px;background:var(--glb);animation:pop .35s cubic-bezier(.2,1.2,.3,1)}
+@keyframes pop{from{transform:scale(.88);opacity:0}}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px}.nav button{border:0;border-radius:50%;width:40px;height:40px;font-size:18px;color:var(--ac);cursor:pointer}
+@keyframes drift{50%{transform:translate(3%,-2%) scale(1.12)}}
+@supports (color:color-mix(in srgb,black 50%,white)){.big{background:linear-gradient(180deg,var(--tx) 30%,color-mix(in srgb,var(--tx) 55%,transparent));-webkit-background-clip:text;background-clip:text;color:transparent}}
+.sp::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 14px}
+.rb{box-shadow:0 10px 28px rgba(20,30,60,.16),inset 0 1px 0 var(--hi)}
+.row:active{background:var(--ln)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{overflow-x:hidden;min-height:100vh;min-height:100dvh}.big{overflow-wrap:anywhere}.tabs button{min-height:48px}.sp,.dlg{background:var(--glb)}input[type=month]{color:var(--tx);font:inherit;border:0;min-width:0}button:focus-visible,[role=button]:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 20px}.cal .week{text-align:center;color:var(--t2);font-size:12px}.cal button{min-width:0;min-height:58px;padding:4px 1px;border:1px solid transparent;border-radius:10px;background:var(--gl);color:var(--tx);font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;overflow:hidden}.cal button.has{background:var(--glb)}.cal button.today{border-color:var(--ac)}.cal button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}.cal button i{width:5px;height:5px;background:var(--ok);border-radius:50%}.cycleSummary{border-radius:20px;padding:14px 16px;margin:20px 0}.cycleSummary strong{font-size:28px}.chart{display:flex;gap:4px;align-items:flex-end;height:64px;margin:10px 0}.chart button{flex:1;min-width:0;min-height:3px;border:0;border-radius:4px;background:var(--ln);padding:0}.chart button.has{background:var(--ac)}.notice{border:1px solid var(--wa);color:var(--wa);padding:10px;border-radius:10px;font-size:14px}@media(max-width:360px){main,.sp{padding-left:14px;padding-right:14px}.stepper{gap:15px}.cal{gap:2px}.f{gap:7px}}</style></head><body><main id="v"></main><nav class="tabs pill" id="tb"></nav><div id="ov"></div>
 <script>
-"use strict";
-
-/* ---------- 工具 ---------- */
-function pad(n) { return String(n).padStart(2, "0"); }
-function ds(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
-function todayParts() { var t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; }
-function todayStr() { var p = todayParts(); return ds(p.y, p.m, p.d); }
-function parseDS(s) { var a = s.split("-"); return { y: +a[0], m: +a[1], d: +a[2] }; }
-function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
-function weekdayOf(s) { var p = parseDS(s); return new Date(p.y, p.m - 1, p.d).getDay(); }
-var WD = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-function fmt(n) { return "¥" + Number(n || 0).toLocaleString("zh-CN"); }
-function esc(s) {
-  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-  });
+const K='ktv-wage-v1',$=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0'),fd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const mk=(y,m,d)=>fd(new Date(y,m,d)),W='日一二三四五六',yen=n=>'¥'+(Math.round(n*100)/100);
+/* Read both the shipping v1 format and the uploaded draft format. Write shipping v1. */
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const obj=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+const bag=()=>Object.create(null);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&fd(new Date(d+'T12:00:00'))===d;
+const validMonth=m=>typeof m==='string'&&validDate(m+'-01');
+const modes=['rooms','down','fruit','rest'];
+function value(x,def,{min=-Infinity,max=Infinity,integer=false}={}){
+  if(x==null||x==='')return def;
+  const n=(typeof x==='number'||(typeof x==='string'&&x.trim()!==''))?Number(x):NaN;
+  if(!Number.isFinite(n)||Math.abs(n)>1e9||n<min||n>max||(integer&&!Number.isInteger(n)))throw Error('无效的数字');
+  return n;
 }
-
-/* ---------- 状态（内存） ---------- */
-var settings = { mode: "ten", roomPrice: 80, basePay: 30, attendanceBonus: 500 };
-var DOWN_PAY = 100;
-var DOWN_PAY_OLD = 120;
-var FRUIT_PAY = 120;
-var HOSTED_PAY = 50;
-var attendance = {};
-var records = {};
-var calCursor = todayParts();
-var form = null;
-
-/* ---------- 本地持久化（localStorage） ---------- */
-var STORE_KEY = "ktv-wage-v1";
-function saveState() {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, settings: settings, records: records, attendance: attendance }));
-  } catch (e) {}
+const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+const money=(x,def)=>round(value(x,def,{min:0}));
+const count=x=>value(x,0,{min:0,max:20,integer:true});
+const str=x=>{if(x==null)return '';if(typeof x!=='string')throw Error('无效的文本');return x};
+const flag=x=>{if(x==null)return false;if(x===true||x===1)return true;if(x===false||x===0)return false;throw Error('无效的班次开关')};
+const defaults=()=>({v:1,settings:{mode:'ten',price:80,min:30,full:500},records:bag(),attendance:bag()});
+function normalizeRow(r,d,st){
+  if(!obj(r)||(r.date!=null&&r.date!==d))throw Error('无效的记录');
+  const draft=own(r,'aft')||own(r,'night');
+  if(!draft&&!['duty','pm','eve','eveMode','downstairs','rest','tipCash','tipWx','other','roomPrice','basePay','note'].some(k=>own(r,k)))throw Error('空白记录');
+  if(draft&&((r.aft!=null&&!obj(r.aft))||(r.night!=null&&!obj(r.night))))throw Error('无效的班次');
+  const A=draft?(r.aft??{}):{on:r.duty,n:r.pm,t:r.pmHosted};
+  const N=draft?(r.night??{type:'rest'}):{type:r.eveMode??(flag(r.downstairs)?'down':flag(r.rest)?'rest':'rooms'),n:r.eve,t:r.hosted,downPay:r.downPay};
+  if(!modes.includes(N.type))throw Error('无效的晚班类型');
+  const a=count(A.n),n=count(N.n);
+  const list=(draft?r.others:r.other)??[];
+  if(!Array.isArray(list))throw Error('无效的其他收入');
+  const others=list.map(o=>{if(!obj(o))throw Error('无效的其他收入条目');return {name:str(o.name),amt:value(draft?o.amt:o.amount,0)}});
+  const night={type:N.type,n,t:Math.min(count(N.t),n)};
+  if(N.type==='down')night.downPay=money(N.downPay,120);
+  return {date:d,aft:{on:flag(A.on),n:a,t:Math.min(count(A.t),a)},night,
+    cash:value(draft?r.cash:r.tipCash,0),wx:value(draft?r.wx:r.tipWx,0),others,note:str(r.note),
+    price:money(draft?r.price:r.roomPrice,st.price),min:money(draft?r.min:r.basePay,st.min)};
 }
-function loadState() {
-  try {
-    var raw = localStorage.getItem(STORE_KEY);
-    if (!raw) return false;
-    var data = JSON.parse(raw);
-    if (!data || typeof data !== "object") return false;
-    if (data.settings && typeof data.settings === "object") {
-      settings = {
-        mode: data.settings.mode || "ten",
-        roomPrice: +data.settings.roomPrice || 80,
-        basePay: +data.settings.basePay || 30,
-        attendanceBonus: (data.settings.attendanceBonus === undefined || data.settings.attendanceBonus === null) ? 500 : Math.max(0, +data.settings.attendanceBonus || 0)
-      };
-      if (settings.mode !== "ten" && settings.mode !== "month") settings.mode = "ten";
-    }
-    if (data.records && typeof data.records === "object") records = data.records;
-    if (data.attendance && typeof data.attendance === "object") {
-      attendance = data.attendance;
-      Object.keys(attendance).forEach(function (k) { attendance[k] = +attendance[k] || 0; });
-    }
-    return true;
-  } catch (e) { return false; }
-}
-
-/* ---------- 计薪 ---------- */
-function shiftPay(n, roomPrice, basePay, hosted) {
-  var h = Math.max(0, Math.min(hosted || 0, n));
-  if (n <= 0) return basePay;
-  if (n === 1 && h === 1) return roomPrice;
-  if (h >= 1) return (n - 1) * roomPrice + HOSTED_PAY;
-  return n * roomPrice;
-}
-function hostedNote(h) {
-  if (!h) return "";
-  return h > 1 ? "（招待 " + h + " 间，只 1 间按 50）" : "（招待 1 间）";
-}
-function eveModeOf(r) { if (r.eveMode) return r.eveMode; if (r.downstairs) return "down"; if (r.rest) return "rest"; return "rooms"; }
-function downPayOf(r) { return (r && r.downPay !== undefined && r.downPay !== null) ? r.downPay : DOWN_PAY_OLD; }
-function evePay(r) {
-  var m = eveModeOf(r);
-  if (m === "down") return downPayOf(r);
-  if (m === "fruit") return FRUIT_PAY;
-  if (m === "rest") return 0;
-  return shiftPay(r.eve, r.roomPrice, r.basePay, r.hosted);
-}
-function eveCyclePay(r) {
-  if (eveModeOf(r) === "fruit") return 0;
-  return evePay(r);
-}
-function fruitPay(r) { return eveModeOf(r) === "fruit" ? FRUIT_PAY : 0; }
-function recOther(r) { return (r.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0); }
-function recRoomSalary(r) {
-  var total = eveCyclePay(r);
-  if (r.duty) total += shiftPay(r.pm, r.roomPrice, r.basePay, r.pmHosted);
-  return total;
-}
-function recSalary(r) { return recRoomSalary(r) + recOther(r); }
-function recTips(r) { return (r.tipCash || 0) + (r.tipWx || 0); }
-function isWholeRest(r) { return !r.duty && eveModeOf(r) === "rest"; }
-function fruitPayout(dateStr) {
-  var p = parseDS(dateStr);
-  var ny = p.m === 12 ? p.y + 1 : p.y, nm = p.m === 12 ? 1 : p.m + 1;
-  return { key: ny + "-" + pad(nm), date: ds(ny, nm, 3), label: ny + "年" + nm + "月3号发", short: nm + "月3号发" };
-}
-function fruitTotals() {
-  var groups = {};
-  Object.keys(records).sort().forEach(function (k) {
-    var f = fruitPay(records[k]);
-    if (!f) return;
-    var pay = fruitPayout(k);
-    if (!groups[pay.key]) groups[pay.key] = { key: pay.key, label: pay.label, total: 0, days: [] };
-    groups[pay.key].total += f;
-    groups[pay.key].days.push(k);
-  });
-  return Object.keys(groups).sort().map(function (k) { return groups[k]; });
-}
-function monthKeyOf(dateStr) { var p = parseDS(dateStr); return p.y + "-" + pad(p.m); }
-function hasAtt(monthKey) { return Object.prototype.hasOwnProperty.call(attendance, monthKey); }
-function attendanceBonusFor(c) {
-  var p = parseDS(c.start);
-  if (settings.mode === "ten" && p.d !== 21) return 0;
-  var mk = monthKeyOf(c.start);
-  return hasAtt(mk) ? (+attendance[mk] || 0) : 0;
-}
-function recRooms(r) { return (r.duty ? r.pm : 0) + (eveModeOf(r) === "rooms" ? r.eve : 0); }
-function eveText(r) {
-  var m = eveModeOf(r);
-  if (m === "down") return "下楼";
-  if (m === "fruit") return "水果间";
-  if (m === "rest") return "晚休";
-  return "晚" + r.eve;
-}
-function roomsText(r) {
-  if (isWholeRest(r)) return "休";
-  return r.duty ? ("午" + r.pm + " · " + eveText(r)) : eveText(r);
-}
-function calCompactText(r) {
-  if (isWholeRest(r)) return "休";
-  var m = eveModeOf(r);
-  var ev = m === "down" ? "下楼" : m === "fruit" ? "水果间" : m === "rest" ? "晚休" : "晚" + r.eve;
-  return r.duty ? ("午" + r.pm + "·" + ev) : ev;
-}
-function daySub(r) {
-  if (r.note) return esc(r.note);
-  if (isWholeRest(r)) return "整天休息";
-  if (eveModeOf(r) === "down") return r.duty ? "下午值班 + 下楼" : "下楼接待";
-  if (eveModeOf(r) === "fruit") return r.duty ? "下午值班 + 水果间" : "水果间出品（顶班）";
-  if (eveModeOf(r) === "rest") return r.duty ? "下午值班 + 晚上休息" : "晚上休息";
-  return r.duty ? "下午值班 + 晚上" : "晚上";
-}
-function amtHTML(r) {
-  var t = recTips(r), f = fruitPay(r);
-  var out = "<span>" + fmt(recSalary(r)) + (t > 0 ? ' <span class="paren num">(' + t + ")</span>" : "") + "</span>";
-  if (f > 0) out += '<span class="fruit-tag">水果间 ¥' + f + "</span>";
-  return out;
-}
-function daySalaryHTML(r, k) {
-  if (isWholeRest(r)) return "休 ¥0";
-  var s = "薪资 " + fmt(recSalary(r));
-  var f = fruitPay(r);
-  if (f > 0) s += ' ＋ <span class="fruit-tag">水果间 ' + fmt(f) + "（次月3号发）</span>";
-  var t = recTips(r);
-  if (t > 0) s += ' <span class="tip-color">（小费 ' + fmt(t) + "）</span>";
-  return s;
-}
-
-/* ---------- 结算周期 ---------- */
-function cycleOf(dateStr) {
-  var p = parseDS(dateStr), last = daysInMonth(p.y, p.m);
-  if (settings.mode === "month") {
-    var ny = p.m === 12 ? p.y + 1 : p.y, nm = p.m === 12 ? 1 : p.m + 1;
-    return {
-      start: ds(p.y, p.m, 1), end: ds(p.y, p.m, last),
-      payday: ds(ny, nm, 3),
-      label: p.y + "年" + p.m + "月整月"
-    };
+function fix(j){
+  if(!obj(j)||!own(j,'records')||(!obj(j.records)&&!Array.isArray(j.records)))throw Error('备份缺少账本');
+  if(j.v!=null&&j.v!==1)throw Error('不支持的备份版本');
+  if((j.settings!=null&&!obj(j.settings))||(j.attendance!=null&&!obj(j.attendance)))throw Error('无效的设置或全勤记录');
+  const st=j.settings??{},mode=st.mode??'ten';
+  if(!['ten','month'].includes(mode))throw Error('无效的结算周期');
+  const settings={mode,price:money(st.roomPrice??st.price,80),min:money(st.basePay??st.min,30),full:money(st.attendanceBonus??st.full,500)};
+  const records=bag(),attendance=bag();
+  const rows=Array.isArray(j.records)?j.records.map(r=>[r?.date,r]):Object.entries(j.records);
+  for(const [d,r] of rows){
+    if(!validDate(d)||own(records,d))throw Error('日期无效或重复');
+    records[d]=normalizeRow(r,d,settings);
   }
-  if (p.d <= 10) return { start: ds(p.y, p.m, 1), end: ds(p.y, p.m, 10), payday: ds(p.y, p.m, 13), label: p.m + "月 1–10 日" };
-  if (p.d <= 20) return { start: ds(p.y, p.m, 11), end: ds(p.y, p.m, 20), payday: ds(p.y, p.m, 23), label: p.m + "月 11–20 日" };
-  var ny2 = p.m >= 11 ? p.y + 1 : p.y, nm2 = p.m === 11 ? 1 : p.m === 12 ? 2 : p.m + 2;
-  return { start: ds(p.y, p.m, 21), end: ds(p.y, p.m, last), payday: ds(ny2, nm2, 3), label: p.m + "月 21–" + last + " 日" };
-}
-function inCycle(dateStr, c) { return dateStr >= c.start && dateStr <= c.end; }
-function isPayday(dateStr) {
-  var p = parseDS(dateStr);
-  if (settings.mode === "month") return p.d === 3;
-  return p.d === 3 || p.d === 13 || p.d === 23;
-}
-function cycleTotals(c) {
-  var t = { salary: 0, tips: 0, tipCash: 0, tipWx: 0, rooms: 0, days: 0, other: 0, restDays: 0, fruit: 0, fruitDays: [], attendance: 0 };
-  Object.keys(records).forEach(function (k) {
-    if (!inCycle(k, c)) return;
-    var r = records[k];
-    t.salary += recSalary(r); t.tips += recTips(r);
-    t.tipCash += r.tipCash || 0; t.tipWx += r.tipWx || 0;
-    t.rooms += recRooms(r); t.other += recOther(r);
-    if (fruitPay(r) > 0) { t.fruit += fruitPay(r); t.fruitDays.push(k); }
-    if (isWholeRest(r)) t.restDays += 1; else t.days += 1;
-  });
-  t.attendance = attendanceBonusFor(c);
-  t.salary += t.attendance;
-  return t;
-}
-function niceDate(s) { var p = parseDS(s); return p.m + "月" + p.d + "日"; }
-
-/* ---------- 动态同步底部栏高度 ---------- */
-function syncDockHeight() {
-  var dock = document.getElementById("add-dock");
-  if (!dock) return;
-  var h = dock.offsetHeight;
-  if (h > 0) document.documentElement.style.setProperty("--dock-h", h + "px");
-}
-window.addEventListener("resize", syncDockHeight);
-
-/* ---------- 视图切换 ---------- */
-var currentView = "home";
-function showView(name) {
-  currentView = name;
-  document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
-  document.getElementById("view-" + name).classList.add("active");
-  document.querySelectorAll(".tab").forEach(function (t) {
-    t.classList.toggle("on", t.getAttribute("data-view") === name);
-  });
-  document.querySelector("main").scrollTop = 0;
-  if (name === "home") renderHome();
-  if (name === "cal") renderCal();
-  if (name === "add") syncDockHeight();
-  if (name === "settle") renderSettle();
-  if (name === "settings") renderSettings();
-}
-document.querySelectorAll(".tab").forEach(function (t) {
-  t.addEventListener("click", function () { showView(t.getAttribute("data-view")); });
-});
-document.getElementById("tab-add").addEventListener("click", function () { openForm(todayStr()); });
-
-var toastTimer = null;
-function toast(msg) {
-  var el = document.getElementById("toast");
-  el.textContent = msg; el.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { el.classList.remove("show"); }, 1800);
-}
-
-/* ---------- 首页 ---------- */
-function renderHome() {
-  var tp = todayParts(), ts = todayStr();
-  document.getElementById("home-date-line").textContent =
-    "今天 · " + tp.m + "月" + tp.d + "日 " + WD[weekdayOf(ts)];
-  var c = cycleOf(ts), t = cycleTotals(c);
-  document.getElementById("home-cycle-line").textContent =
-    (settings.mode === "ten" ? "十天发 · " : "月发 · ") + "本周期 " + niceDate(c.start) + " – " + niceDate(c.end);
-  document.getElementById("hero-salary").textContent = fmt(t.salary);
-  document.getElementById("hero-tips").textContent = t.tips > 0 ? "（小费 " + t.tips + "）" : "";
-  document.getElementById("hero-att").textContent = t.attendance > 0 ? "含全勤 ¥" + t.attendance : "";
-  document.getElementById("hero-payday").textContent =
-    "预计 " + niceDate(c.payday) + " 发薪（可能延迟）";
-  document.getElementById("hero-rooms").textContent = t.rooms + " 间";
-  document.getElementById("hero-days").textContent = t.days + " 天";
-
-  var monthSalary = 0;
-  Object.keys(records).forEach(function (k) {
-    var p = parseDS(k);
-    if (p.y === tp.y && p.m === tp.m) monthSalary += recSalary(records[k]);
-  });
-  var curMk = tp.y + "-" + pad(tp.m);
-  if (hasAtt(curMk)) monthSalary += +attendance[curMk] || 0;
-  document.getElementById("hero-month").textContent = fmt(monthSalary);
-  document.getElementById("hero-month-label").textContent = hasAtt(curMk) ? "本月（含全勤）" : "本月";
-
-  var today = records[ts];
-  document.getElementById("today-summary").textContent = today
-    ? "今天：" + roomsText(today) + (eveModeOf(today) === "rooms" ? " 间" : "") + " · " + fmt(recSalary(today)) + (fruitPay(today) ? "（水果间 ¥" + fruitPay(today) + "，" + fruitPayout(ts).short + "，不计入本期）" : "") + (recTips(today) ? "（小费 " + recTips(today) + "）" : "")
-    : "今天还没记";
-
-  var list = document.getElementById("recent-list");
-  var keys = Object.keys(records).sort().reverse().slice(0, 5);
-  if (!keys.length) {
-    list.innerHTML = '<div class="empty">还没有记录。<br>点底部「记一笔」记第一笔。</div>';
-    return;
+  for(const [m,v] of Object.entries(j.attendance??{})){
+    if(!validMonth(m))throw Error('全勤月份无效');
+    attendance[m]=money(v,0);
   }
-  list.innerHTML = keys.map(function (k) {
-    var r = records[k], p = parseDS(k);
-    return '<button class="rec-row" type="button" data-open="' + k + '">' +
-      '<span class="rec-date"><span class="d num">' + p.d + '</span><span class="w">' + WD[weekdayOf(k)] + '</span></span>' +
-      '<span class="rec-mid"><span class="t">' + roomsText(r) + (eveModeOf(r) === "rooms" ? " 间" : "") + '</span>' +
-      '<span class="s" style="display:block">' + daySub(r) + (fruitPay(r) ? " · 水果间 ¥" + fruitPay(r) + "（" + fruitPayout(k).short + "，不计入本期）" : "") + '</span></span>' +
-      '<span class="rec-amt num">' + amtHTML(r) + '</span></button>';
-  }).join("");
-  list.querySelectorAll("[data-open]").forEach(function (b) {
-    b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
-  });
+  return {v:1,settings,records,attendance};
 }
-
-/* ---------- 日历 ---------- */
-function renderCal() {
-  var wdBox = document.getElementById("cal-wd");
-  if (!wdBox.children.length) {
-    wdBox.innerHTML = ["日", "一", "二", "三", "四", "五", "六"].map(function (w) {
-      return '<div class="cal-wd">' + w + "</div>";
-    }).join("");
+function legacy(x){
+  const st=x.settings,records=bag();
+  for(const [d,r] of Object.entries(x.records)){
+    const A=r.aft,N=r.night;
+    const out=records[d]={duty:A.on,pm:A.n,pmHosted:A.t,eveMode:N.type,eve:N.n,hosted:N.t,
+      tipCash:r.cash,tipWx:r.wx,note:r.note,other:r.others.map(o=>({name:o.name,amount:o.amt})),roomPrice:r.price,basePay:r.min};
+    if(N.type==='down')out.downPay=N.downPay??120;
   }
-  var y = calCursor.y, m = calCursor.m, tp = todayParts();
-  document.getElementById("cal-title").textContent = y + "年" + m + "月";
-  document.getElementById("cal-today-jump").style.display = (y === tp.y && m === tp.m) ? "none" : "";
-
-  var first = new Date(y, m - 1, 1).getDay();
-  var last = daysInMonth(y, m), prevLast = daysInMonth(y, m - 1);
-  var cells = [], i;
-  for (i = 0; i < first; i++) {
-    var pd = prevLast - first + 1 + i, pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
-    cells.push({ d: pd, str: ds(py, pm, pd), dim: true });
-  }
-  for (i = 1; i <= last; i++) cells.push({ d: i, str: ds(y, m, i), dim: false });
-  while (cells.length % 7 !== 0) {
-    var nd = cells.length - (first + last) + 1, nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
-    cells.push({ d: nd, str: ds(ny, nm, nd), dim: true });
-  }
-  var ts = todayStr();
-  document.getElementById("cal-grid").innerHTML = cells.map(function (c) {
-    var r = records[c.str];
-    var inner = '<span class="dn num">' + c.d + "</span>";
-    if (r) {
-      inner += '<span class="rm">' + calCompactText(r) + '</span>';
-      inner += '<span class="am num">' + recSalary(r) + (recTips(r) ? '<span class="tp">(' + recTips(r) + ")</span>" : "") + "</span>";
-      if (fruitPay(r) > 0) inner += '<span class="fr-badge">水果间' + fruitPay(r) + "</span>";
-    }
-    if (isPayday(c.str)) inner += '<span class="paydot"></span>';
-    return '<button type="button" class="cal-cell' + (r ? " has" : "") + (r && isWholeRest(r) ? " rest" : "") + (c.str === ts ? " today" : "") + (c.dim ? " dim" : "") + '" data-open="' + c.str + '">' + inner + "</button>";
-  }).join("");
-  document.querySelectorAll("#cal-grid [data-open]").forEach(function (b) {
-    b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
-  });
-
-  document.getElementById("cal-list-title").textContent = y + "年" + m + "月明细";
-  var mkeys = Object.keys(records).filter(function (k) { var p = parseDS(k); return p.y === y && p.m === m; }).sort().reverse();
-  var clist = document.getElementById("cal-list");
-  if (!mkeys.length) {
-    clist.innerHTML = '<div class="empty">这个月还没有记录。</div>';
-  } else {
-    clist.innerHTML = mkeys.map(function (k) {
-      var r = records[k], p = parseDS(k);
-      return '<button class="rec-row" type="button" data-open="' + k + '">' +
-        '<span class="rec-date"><span class="d num">' + p.d + '</span><span class="w">' + WD[weekdayOf(k)] + '</span></span>' +
-        '<span class="rec-mid"><span class="t">' + roomsText(r) + (eveModeOf(r) === "rooms" ? " 间" : "") + '</span>' +
-        '<span class="s" style="display:block">' + daySub(r) + '</span>' +
-        '<span class="s day-sal" style="display:block">' + daySalaryHTML(r, k) + '</span></span>' +
-        '<span class="rec-amt num">' + amtHTML(r) + '</span></button>';
-    }).join("");
-    clist.querySelectorAll("[data-open]").forEach(function (b) {
-      b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
-    });
-  }
+  return {v:1,settings:{mode:st.mode,roomPrice:st.price,basePay:st.min,attendanceBonus:st.full},records,attendance:x.attendance};
 }
-document.getElementById("cal-prev").addEventListener("click", function () {
-  calCursor.m -= 1; if (calCursor.m < 1) { calCursor.m = 12; calCursor.y -= 1; } renderCal();
-});
-document.getElementById("cal-next").addEventListener("click", function () {
-  calCursor.m += 1; if (calCursor.m > 12) { calCursor.m = 1; calCursor.y += 1; } renderCal();
-});
-document.getElementById("cal-today-jump").addEventListener("click", function () {
-  calCursor = todayParts(); renderCal();
-});
-
-/* ---------- 记一笔 ---------- */
-function openForm(dateStr) {
-  var r = records[dateStr];
-  form = r ? {
-    date: dateStr, duty: !!r.duty, pm: r.pm || 0, eve: r.eve || 0, eveMode: eveModeOf(r),
-    tipCash: r.tipCash || "", tipWx: r.tipWx || "", note: r.note || "",
-    other: (r.other || []).map(function (o) { return { name: o.name || "", amount: o.amount || "" }; }),
-    roomPrice: r.roomPrice, basePay: r.basePay, downPay: eveModeOf(r) === "down" ? downPayOf(r) : undefined, pmHosted: r.pmHosted || 0, hosted: r.hosted || 0, isNew: false
-  } : {
-    date: dateStr, duty: false, pm: 0, eve: 0, eveMode: "rooms",
-    tipCash: "", tipWx: "", note: "", other: [],
-    roomPrice: settings.roomPrice, basePay: settings.basePay, downPay: DOWN_PAY, pmHosted: 0, hosted: 0, isNew: true
-  };
-  document.getElementById("form-title").textContent = form.isNew ? "记一笔" : "改这一天";
-  document.getElementById("f-date").value = dateStr;
-  setDutyUI(form.duty);
-  document.getElementById("f-tip-cash").value = form.tipCash;
-  document.getElementById("f-tip-wx").value = form.tipWx;
-  document.getElementById("f-note").value = form.note;
-  document.getElementById("btn-delete").style.display = form.isNew ? "none" : "";
-  renderOtherList();
-  showView("add");
-  renderFormCalc();
+let S=defaults(),loadFailed=false,hasPersisted=false,backupStatus='自动备份：正在读取状态';
+try{const raw=localStorage.getItem(K);if(raw!==null){S=fix(JSON.parse(raw));hasPersisted=true}}catch(e){loadFailed=true}
+function warn(msg){window.alert(msg)}
+function save(next,{restore=false,protect=false}={}){
+  if(loadFailed&&!restore){warn('本机原账本未能读取，未覆盖原数据。请用有效备份恢复。');return false}
+  try{const data=JSON.stringify(legacy(next));if(restore||protect){const previous=localStorage.getItem(K);if(previous!==null)localStorage.setItem(K+'-previous',previous)}localStorage.setItem(K,data)}catch(e){warn('未能保存，原账本没有改动。请检查本机存储后重试。');return false}
+  S=next;loadFailed=false;hasPersisted=true;return true;
 }
-function renderFormCalc() {
-  if (!form) return;
-  document.getElementById("pm-val").textContent = form.pm;
-  document.getElementById("eve-val").textContent = form.eve;
-  document.getElementById("pm-hosted-val").textContent = form.pmHosted || 0;
-  document.getElementById("hosted-val").textContent = form.hosted || 0;
-  var pmPay = form.duty ? shiftPay(form.pm, form.roomPrice, form.basePay, form.pmHosted) : 0;
-  var evPay = form.eveMode === "down" ? downPayOf(form) : form.eveMode === "fruit" ? FRUIT_PAY : form.eveMode === "rest" ? 0 : shiftPay(form.eve, form.roomPrice, form.basePay, form.hosted);
-  var evCyclePay = form.eveMode === "fruit" ? 0 : evPay;
-  document.getElementById("pm-pay").textContent = fmt(pmPay);
-  document.getElementById("eve-pay").textContent = fmt(evPay);
-  document.getElementById("block-pm").classList.toggle("disabled", !form.duty);
-  document.getElementById("pm-body").style.display = form.duty ? "" : "none";
-  document.querySelectorAll("#eve-seg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-eve-mode") === form.eveMode); });
-  document.getElementById("eve-body").style.display = form.eveMode === "rooms" ? "" : "none";
-  document.getElementById("eve-note").textContent = form.eveMode === "down"
-    ? "下楼接待：固定 ¥" + downPayOf(form) + "，不看包间，没有保底。"
-    : form.eveMode === "fruit"
-      ? "水果间出品（顶班）：固定 ¥120，不看包间；次月 3 号发，不计入本期薪资。"
-      : form.eveMode === "rest"
-        ? "晚上休息：¥0。注意和看包间 0 间（¥" + form.basePay + "）不一样。"
-        : "看包间：0 间按保底 " + form.basePay + "，1 间起每间 " + form.roomPrice + "。招待：每班只有一个按 50 算，其余招待都按 " + form.roomPrice + "；当班只有一个房还是招待时，按 " + form.roomPrice + " 算。";
+function getExportJSON(){return loadFailed?'':JSON.stringify({...legacy(S),exportedAt:new Date().toISOString()},null,2)}
+function getBackupJSON(){return hasPersisted?getExportJSON():''}
+function nativeAvailable(){return !!window.webkit?.messageHandlers?.backup}
+function setAutoBackupStatus(text){backupStatus=String(text??'');const n=$('auto-backup-status');if(n)n.textContent=backupStatus}
+function backupAction(action){try{if(nativeAvailable()){window.webkit.messageHandlers.backup.postMessage(action);return}}catch(e){}warn('原生接口不可用，请手动导出备份。')}
 
-  var tips = (parseInt(form.tipCash, 10) || 0) + (parseInt(form.tipWx, 10) || 0);
-  var otherTotal = (form.other || []).reduce(function (s, o) { return s + (parseInt(o.amount, 10) || 0); }, 0);
-  var lines = [];
-  if (form.duty) lines.push("下午 " + form.pm + " 间" + hostedNote(form.pmHosted) + " → " + fmt(pmPay));
-  if (form.eveMode === "down") lines.push("晚上下楼 → " + fmt(downPayOf(form)));
-  else if (form.eveMode === "fruit") lines.push("水果间 → ¥120（次月3号发，不计入本期）");
-  else if (form.eveMode === "rest") lines.push("晚上休息 → ¥0");
-  else lines.push("晚上 " + form.eve + " 间" + hostedNote(form.hosted) + " → " + fmt(evPay));
-  (form.other || []).forEach(function (o) {
-    if ((o.name || "").trim() || (parseInt(o.amount, 10) || 0)) {
-      lines.push("其他：" + (o.name || "其他收入") + " → " + fmt(parseInt(o.amount, 10) || 0));
-    }
-  });
-  var total = (form.duty ? pmPay : 0) + evCyclePay + otherTotal;
-  document.getElementById("calc-breakdown").textContent = lines.join(" ＋ ");
-  document.getElementById("calc-total").textContent = "薪资 " + fmt(total);
-
-  var badges = [];
-  if (form.eveMode === "fruit") badges.push('<span class="fruit-note">水果间待发 ¥120（次月3号发）</span>');
-  if (otherTotal > 0) badges.push('<span style="color:var(--ink2)">含其他收入 ' + fmt(otherTotal) + "</span>");
-  if (tips > 0) badges.push('<span class="tip-color">小费 ' + fmt(tips) + "（不计入结算）</span>");
-  document.getElementById("calc-badges").innerHTML = badges.join(" · ");
-  syncDockHeight();
+/* ---- 计薪 ---- */
+function shift(n,t,p,m){n=+n||0;t=Math.max(0,Math.min(+t||0,n));if(n<=0)return m;if(n===1)return p;return t>=1?p*(n-1)+50:n*p}
+const downAmount=N=>N.downPay??120;
+function calc(r){const p=r.price??S.settings.price,m=r.min??S.settings.min,A=r.aft||{},N=r.night||{type:'rest'};
+const a=A.on?shift(A.n,A.t,p,m):0;let n=0,fruit=0;
+if(N.type=='rooms')n=shift(N.n,N.t,p,m);else if(N.type=='down')n=downAmount(N);else if(N.type=='fruit')fruit=120;
+const o=(r.others||[]).reduce((s,x)=>s+(parseInt(x.amt,10)||0),0);
+return{a:round(a),n:round(n),o,fruit,wage:round(round(a)+round(n)+o),tip:round((+r.cash||0)+(+r.wx||0)),rooms:(A.on?+A.n||0:0)+(N.type=='rooms'?+N.n||0:0),work:!!A.on||N.type!='rest'}}
+function pd(d){const y=+d.slice(0,4),m=+d.slice(5,7)-1,x=+d.slice(8);if(S.settings.mode=='month')return mk(y,m+1,3);return x<=10?mk(y,m,13):x<=20?mk(y,m,23):mk(y,m+2,3)}
+const pk=d=>S.settings.mode=='month'?d.slice(0,7):d.slice(0,7)+(+d.slice(8)<=10?'a':+d.slice(8)<=20?'b':'c');
+const isLast=d=>S.settings.mode=='month'||+d.slice(8)>20;
+function period(d){const y=+d.slice(0,4),m=+d.slice(5,7),x=+d.slice(8),last=new Date(y,m,0).getDate(),a=S.settings.mode==='month'||x<=10?1:x<=20?11:21,b=S.settings.mode==='month'?last:x<=10?10:x<=20?20:last;return {start:d.slice(0,7)+'-'+p2(a),end:d.slice(0,7)+'-'+p2(b),label:d.slice(0,7).replace('-','年')+'月 '+a+'–'+b+'日'}}
+function batches(){const B={},g=d=>B[pk(d)]??=({pay:pd(d),ym:d.slice(0,7),last:isLast(d),key:pk(d),...period(d),wage:0,rooms:0,work:0,rest:0,full:0,hasFull:false,tips:0,fruit:0,other:0,cash:0,wx:0});
+for(const d in S.records){const c=calc(S.records[d]),b=g(d);b.wage=round(b.wage+c.wage);b.rooms+=c.rooms;c.work?b.work++:b.rest++;b.tips=round(b.tips+c.tip);b.cash=round(b.cash+S.records[d].cash);b.wx=round(b.wx+S.records[d].wx);b.fruit+=c.fruit;b.other+=c.o}
+const months=new Set([today().slice(0,7),...Object.keys(S.records).map(d=>d.slice(0,7)),...Object.keys(S.attendance)]);for(const ym of months)g(ym+'-28');if(S.settings.mode==='ten'){g(today().slice(0,7)+'-01');g(today().slice(0,7)+'-11')}
+for(const ym in S.attendance){const b=g(ym+'-28');b.hasFull=true;b.full=S.attendance[ym];b.wage=round(b.wage+b.full)}
+return Object.entries(B).sort((a,b)=>b[1].pay.localeCompare(a[1].pay)).map(x=>x[1])}
+/* ---- 状态 ---- */
+const today=()=>fd(new Date());let tab=0,cur=today().slice(0,7),ed=null,edStart=null,calendarMode=true,lastDay=today();
+const dsum=(r)=>{if(!r)return'';const A=r.aft||{},N=r.night||{type:'rest'},o=[];if(A.on)o.push('下午 '+(A.n||0)+' 间'+(A.t?'（招待'+A.t+'）':''));
+o.push(({rooms:'晚上 '+(N.n||0)+' 间'+(N.t?'（招待'+N.t+'）':''),down:'下楼接待',fruit:'水果间',rest:'休息'})[N.type]||'休息');return o.join(' · ')}
+function rowH(d,r){const dt=new Date(d+'T00:00'),c=r&&calc(r);
+return`<div class="row" role="button" tabindex="0" aria-label="${d} 记录" onclick="openEd('${d}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openEd('${d}')}"><div class="d"><b>${+d.slice(8)}</b><i>${+d.slice(5,7)}月 周${W[dt.getDay()]}</i></div><div class="m">${r?dsum(r):'<span class="mute" style="font-size:15px;color:var(--t2)">未记账</span>'}${r&&r.note?'<span>'+esc(r.note)+'</span>':''}${c&&c.fruit?'<span class="fr">水果间 ¥120 · '+pd2(d)+' 发，不计本期</span>':''}</div><div class="r">${r?yen(c.wage):''}${c&&c.tip?'<span>小费 '+yen(c.tip)+'</span>':''}</div></div>`}
+const pd2=d=>{const x=mk(+d.slice(0,4),+d.slice(5,7),3);return pdl(x)};
+const pdl=s=>s.slice(0,4)+'年'+(+s.slice(5,7))+'月'+(+s.slice(8))+'日';
+/* ---- 页面 ---- */
+function homeCycle(){
+  const d=today(),p=period(d),b=batches().find(x=>x.key===pk(d)),days=[];
+  for(let n=+p.start.slice(8);n<=+p.end.slice(8);n++)days.push(d.slice(0,7)+'-'+p2(n));
+  const max=Math.max(250,...days.map(k=>S.records[k]?calc(S.records[k]).wage:0));
+  const month=round(Object.keys(S.records).filter(k=>k.slice(0,7)===d.slice(0,7)).reduce((sum,k)=>sum+calc(S.records[k]).wage,0)+(S.attendance[d.slice(0,7)]??0));
+  return `<div class="cycleSummary pill"><div class="mute">本期 · ${p.label}</div><strong>${yen(b?.wage??0)}</strong><p class="sub" style="margin:4px 0">预计 ${pdl(pd(d))} 发 · ${b?.rooms??0} 间 · ${b?.work??0} 天</p><div class="chart">${days.map(k=>{const r=S.records[k],n=r?calc(r).wage:0;return `<button class="${r?'has':''}" aria-label="${k} ${r?yen(n):'未记账'}" style="height:${r?Math.max(6,n/max*100):4}%" onclick="openEd('${k}')"></button>`}).join('')}</div><div class="mute">本月累计 ${yen(month)} · 小费不计工资</div></div>`;
 }
-function renderOtherList() {
-  var box = document.getElementById("other-list");
-  if (!box || !form) return;
-  var names = {};
-  Object.keys(records).forEach(function (k) { (records[k].other || []).forEach(function (o) { if (o.name) names[o.name] = 1; }); });
-  (form.other || []).forEach(function (o) { if (o.name) names[o.name] = 1; });
-  document.getElementById("other-names").innerHTML = Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
-  box.innerHTML = (form.other || []).map(function (o, i) {
-    return '<div class="other-row"><input type="text" data-other-name="' + i + '" list="other-names" placeholder="事项，如介绍费" value="' + esc(o.name || "") + '" aria-label="其他收入事项" /><input type="number" data-other-amt="' + i + '" inputmode="numeric" min="0" placeholder="金额" value="' + esc(o.amount === "" ? "" : o.amount) + '" aria-label="其他收入金额" /><button type="button" class="other-del" data-other-del="' + i + '" aria-label="删除这条其他收入">×</button></div>';
-  }).join("");
-  box.querySelectorAll("[data-other-name]").forEach(function (inp) { inp.addEventListener("input", function () { form.other[+inp.getAttribute("data-other-name")].name = inp.value; renderFormCalc(); }); });
-  box.querySelectorAll("[data-other-amt]").forEach(function (inp) { inp.addEventListener("input", function () { form.other[+inp.getAttribute("data-other-amt")].amount = inp.value; renderFormCalc(); }); });
-  box.querySelectorAll("[data-other-del]").forEach(function (b) { b.addEventListener("click", function () { form.other.splice(+b.getAttribute("data-other-del"), 1); renderOtherList(); renderFormCalc(); }); });
+function calendarHTML(){const [y,m]=cur.split('-').map(Number),first=new Date(y,m-1,1).getDay(),last=new Date(y,m,0).getDate();let out=[...'日一二三四五六'].map(w=>'<div class="week">'+w+'</div>').join('')+'<div></div>'.repeat(first);
+for(let i=1;i<=last;i++){const d=cur+'-'+p2(i),r=S.records[d],c=r&&calc(r),pay=i===3||(S.settings.mode==='ten'&&(i===13||i===23));out+=`<button class="${d===today()?'today ':''}${r?'has':''}" aria-label="${d} ${r?yen(c.wage):'未记账'}" onclick="openEd('${d}')"><b>${i}</b>${pay?'<i></i>':''}${r?`<span>${({rooms:'晚'+r.night.n,down:'下楼',fruit:'水果间',rest:r.aft.on?'下午':'休'})[r.night.type]}</span><span>${yen(c.wage)}</span>`:''}</button>`}
+return '<div class="cal">'+out+'</div>'}
+
+function vToday(){const t=today(),r=S.records[t],ty=r?.night?.type??'rooms',n=r?.night?.n||0,c=r?calc(r):{wage:0,tip:0};const dt=new Date();
+const lock=ty!='rooms',msg={down:'今晚是下楼接待，不能加包间',fruit:'今晚是水果间，不能加包间',rest:'今晚休息，不能加包间'}[ty];
+const rec=Object.keys(S.records).sort().reverse().slice(0,6);
+return`<h1>今天</h1><p class="sub">${dt.getMonth()+1}月${dt.getDate()}日 周${W[dt.getDay()]}</p>
+<div class="lab">今日应计工资</div><div class="big ${'bump'}"><small>¥</small>${Math.round(c.wage*100)/100}</div>
+${c.tip?`<p class="sub" style="margin-top:6px">另有小费 ${yen(c.tip)}，不计入工资</p>`:''}
+<div class="lab" style="text-align:center;margin-top:34px">晚班包间</div>
+<div class="stepper"><button class="rb pill" aria-label="减少一个包间" onclick="qa(-1)" ${lock||n<1?'disabled':''}>−</button><b>${lock?'–':n}</b><button class="rb pill" aria-label="增加一个包间" onclick="qa(1)" ${lock||n>=20?'disabled':''}>＋</button></div>
+<p class="sub" style="text-align:center;min-height:24px">${lock?msg:(r?'':'还没有今天的记录，点加号直接开始')}</p>
+<div class="acts" style="justify-content:center;margin-bottom:10px"><button class="btn pill" onclick="openEd('${t}')">${r?'编辑今天':'详细记录'}</button></div>
+${homeCycle()}<div class="lab">最近</div>${rec.map(d=>rowH(d,S.records[d])).join('')||'<p class="sub">还没有记录</p>'}`}
+function qa(x){const d=today(),old=S.records[d];
+if((!old&&x<0)||(old&&old.night.type!=='rooms'))return;
+const next=clone(S),r=next.records[d]??=newRecord(d);
+r.night.n=Math.max(0,Math.min(20,r.night.n+x));r.night.t=Math.min(r.night.t,r.night.n);
+if(save(next))R()}
+function vBook(){const[y,m]=cur.split('-').map(Number),last=new Date(y,m,0).getDate(),tn=today();let days=[];
+for(let d=last;d>=1;d--){const s=cur+'-'+p2(d);if(s>tn&&!own(S.records,s))continue;days.push(s)}
+let w=S.attendance[cur]??0,tip=0,fr=0,rooms=0;for(const d of Object.keys(S.records).filter(k=>k.startsWith(cur))){const c=calc(S.records[d]);w+=c.wage;tip+=c.tip;fr+=c.fruit;rooms+=c.rooms}
+return`<h1>账本</h1><div class="nav"><button class="pill" onclick="mv(-1)">‹</button><input type="month" value="${cur}" onchange="if(validMonth(this.value)){cur=this.value;R()}" style="width:auto;text-align:center;font-weight:600;font-size:1.05rem;background:none"><button class="pill" onclick="mv(1)">›</button></div>
+<div class="big"><small>¥</small>${Math.round(w*100)/100}</div><p class="sub">本月工资${own(S.attendance,cur)?'（含全勤 '+yen(S.attendance[cur])+'）':''} · 包间 ${rooms} 间 · 小费 ${yen(tip)}${fr?' · 水果间 '+yen(fr)+'（'+pd2(cur+'-01')+'发）':''}</p>
+<div class="acts" style="justify-content:flex-start;margin:0 0 8px"><button class="btn pill" onclick="cur=today().slice(0,7);R()">回本月</button><button class="btn pill" onclick="openEd(cur===today().slice(0,7)?today():cur+'-01')">＋ 选日期记一笔</button><button class="btn pill" onclick="calendarMode=!calendarMode;R()">${calendarMode?'收起日历':'显示日历'}</button></div>${calendarMode?calendarHTML():''}
+${days.map(d=>rowH(d,S.records[d])).join('')||'<p class="sub">这个月还没到</p>'}`}
+function mv(x){const[y,m]=cur.split('-').map(Number),d=new Date(y,m-1+x,1);const v=fd(d).slice(0,7);if(validMonth(v)){cur=v;R()}}
+function vPay(){const B=batches(),tn=today(),curK=pd(tn),fm={};let rooms=0,tips=0,wd=0,ws=0,mx=0,mxd='';const cm=tn.slice(0,7);let mw=S.attendance[cm]??0;
+for(const d in S.records){const c=calc(S.records[d]);rooms+=c.rooms;tips+=c.tip;if(c.work){wd++;ws+=c.wage}if(c.wage>mx){mx=c.wage;mxd=d}if(c.fruit){const k=pd2(d)+d.slice(0,7);(fm[d.slice(0,7)]??=0);fm[d.slice(0,7)]+=c.fruit}if(d.startsWith(cm))mw+=c.wage}
+const cb=B.find(b=>b.key===pk(tn));
+return`<h1>结算</h1><p class="sub">发薪日只是预计，不代表到账。</p>
+<div class="lab">本期 · ${pdl(curK)}发</div><div class="big"><small>¥</small>${cb?Math.round(cb.wage*100)/100:0}</div><p class="sub">本月累计 ${yen(mw)}（含已开启全勤，不含小费、水果间）</p>
+<div class="lab">按批次</div>${B.map(b=>`<div class="row" style="cursor:default"><div class="m"><b style="font-size:18px">${b.label}</b><span>${pdl(b.pay)} 预计发薪</span><span>包间 ${b.rooms} 间 · 出勤 ${b.work} 天 · 休息 ${b.rest} 天${b.hasFull?' · 含全勤奖 '+yen(b.full):''}</span>${b.tips?'<span>小费：现金 '+yen(b.cash)+' / 微信 '+yen(b.wx)+'</span>':''}${b.other?'<span>其他收入 '+yen(b.other)+'（已计入）</span>':''}${b.fruit?'<span class="fr">水果间 '+yen(b.fruit)+'（单独发）</span>':''}</div><div class="r">${yen(b.wage)}</div></div>
+${b.last?`<div class="f"><label>${b.ym.replace('-','年')}月 全勤奖<small>${b.hasFull?'已锁定 '+yen(b.full):'开启时锁定 '+yen(S.settings.full)}；之后改设置不追溯</small></label><input type="checkbox" switch ${b.hasFull?'checked':''} onchange="fa('${b.ym}',this.checked)"></div>`:''}`).join('')||'<p class="sub">还没有记录</p>'}
+<div class="lab">水果间（单独发放，不计入工资）</div>${Object.keys(fm).sort().reverse().map(ym=>`<div class="row" style="cursor:default"><div class="m">${ym.replace('-','年')}月的水果间<span>${pd2(ym+'-01')} 发 · ${fm[ym]/120} 天</span></div><div class="r fr">${yen(fm[ym])}</div></div>`).join('')||'<p class="sub">暂无</p>'}
+<div class="lab">统计</div><div class="row" style="cursor:default"><div class="m">累计包间</div><div class="r">${rooms} 间</div></div><div class="row" style="cursor:default"><div class="m">小费合计</div><div class="r">${yen(tips)}</div></div><div class="row" style="cursor:default"><div class="m">上班日均<span>仅按有上班的 ${wd} 天</span></div><div class="r">${wd?yen(ws/wd):'—'}</div></div><div class="row" style="cursor:default"><div class="m">最高一天<span>${mxd?pdl(mxd):''}</span></div><div class="r">${yen(mx)}</div></div>`}
+function fa(ym,on){const next=clone(S);if(on){if(!own(next.attendance,ym))next.attendance[ym]=next.settings.full}else delete next.attendance[ym];save(next);R()}
+function vSet(){const s=S.settings;return`<h1>设置</h1>
+<div class="lab">结算周期</div><div class="seg"><button class="${s.mode=='ten'?'on':''}" onclick="sset('mode','ten')">十天发</button><button class="${s.mode=='month'?'on':''}" onclick="sset('mode','month')">月发</button></div>
+<p class="sub" style="font-size:14px">${s.mode=='ten'?'1–10日 → 当月13日；11–20日 → 当月23日；21日起 → 下下月3日。':'整月 → 次月3日。'}切换只重新分组，不改动已记金额。</p>
+<div class="lab">默认金额（新记录使用，旧记录保持当时的值）</div>
+${[['price','包间单价','每间'],['min','空包保底','0 间时每班'],['full','全勤奖','开启时锁定']].map(a=>`<div class="f"><label>${a[1]}<small>${a[2]}</small></label><input type="number" inputmode="decimal" value="${s[a[0]]}" onchange="sset('${a[0]}',this.value)"></div>`).join('')}
+<div class="lab">自动备份</div>${nativeAvailable()?`<p id="auto-backup-status" class="sub">${esc(backupStatus)}</p><div class="acts" style="justify-content:flex-start"><button class="btn pill" onclick="backupAction('pickLocation')">选备份位置</button><button class="btn pill" onclick="backupAction('backupNow')">立即备份</button></div>`:'<p class="sub">网页端请手动导出。</p>'}
+<div class="lab">备份与数据</div>
+<div class="acts" style="justify-content:flex-start"><button class="btn pill" onclick="exp()">导出 JSON</button><button class="btn pill" onclick="imp()">导入恢复</button><button class="btn pill" onclick="restorePrevious()">上次恢复副本</button><button class="btn pill d" onclick="ask('清空全部记录？设置会保留，并保留一份本机恢复副本。',()=>{const next=clone(S);next.records={};next.attendance={};if(save(next,{protect:true}))R()})">清空记录</button></div>
+<p class="sub" style="font-size:14px;margin-top:14px">数据只存在本机，不需要账号。iPhone 原生的“退到后台自动备份”由 App 外壳负责，网页端提供手动导出。</p>`}
+function sset(k,v){const next=clone(S);if(k==='mode')next.settings.mode=v;else{try{if(v==='')throw Error();next.settings[k]=money(v,0)}catch(e){warn('请输入有效的非负金额。');R();return}}save(next);R()}
+/* ---- 弹层 ---- */
+const sheet=h=>{$('ov').innerHTML=`<div class="sheet" onclick="if(event.target==this)requestClose()"><div class="sp pill">${h}</div></div>`};
+const closeS=()=>{$('ov').innerHTML='';ed=null;edStart=null};
+function requestClose(){if(ed&&JSON.stringify(ed)!==edStart&&!window.confirm('放弃未保存的修改？'))return;closeS()}
+function ask(msg,ok){$('ov').innerHTML=`<div class="sheet" style="align-items:center"><div class="dlg pill"><p style="margin:0">${esc(msg)}</p><div class="acts"><button class="btn pill" onclick="closeS()">取消</button><button class="btn p" id="okb">确认</button></div></div></div>`;$('okb').onclick=()=>{closeS();ok()}}
+function restorePrevious(){let n;try{const raw=localStorage.getItem(K+'-previous');if(raw===null)throw Error();n=fix(JSON.parse(raw))}catch(e){warn('没有有效的上次恢复副本。');return}ask('恢复上次副本（'+Object.keys(n.records).length+' 天）？当前账本将成为新的恢复副本。',()=>{if(save(n,{restore:true}))R()})}
+function exp(){const j=getExportJSON();if(!j){warn('未能读取本机账本，无法导出。');return}sheet(`<h2>导出备份</h2><p class="sub">全选复制后保存到“文件”或备忘录。</p><textarea id="ta" readonly style="min-height:200px">${esc(j)}</textarea><div class="acts"><button class="btn pill" onclick="closeS()">完成</button><button class="btn pill" onclick="shareJ()">分享…</button><button class="btn p" onclick="copyJ()">复制</button></div>`)}
+function imp(){sheet(`<h2>导入恢复</h2><p class="sub">支持旧版 JSON 备份。确认后将覆盖当前全部记录与设置。</p><input type="file" accept=".json,application/json" id="fi" style="margin-bottom:10px"><textarea id="ta" placeholder="或粘贴 JSON"></textarea><div class="acts"><button class="btn pill" onclick="closeS()">取消</button><button class="btn p" onclick="doImp()">导入</button></div>`);$('fi').onchange=e=>{const input=e.target,f=input.files[0],ta=$('ta');input._pending=f??null;if(!f)return;ta.value='';if(f.size>10*1024*1024){input._pending=null;warn('备份文件超过 10 MB。');return}f.text().then(t=>{if($('fi')===input&&input._pending===f){input._pending=null;ta.value=t}}).catch(()=>{if($('fi')===input&&input._pending===f){input._pending=null;warn('没有读到这个备份文件，请重试。')}})}}
+function doImp(){const ta=$('ta');if($('fi')?._pending){warn('备份文件还在读取，请稍等再导入。');return}let next;
+  try{if(ta.value.length>10*1024*1024)throw Error();next=fix(JSON.parse(ta.value))}catch(e){ta.style.outline='2px solid #e5484d';warn('备份无效，未改动现有数据。');return}
+  ask('用备份覆盖当前数据？（含 '+Object.keys(next.records).length+' 天记录）',()=>{if(save(next,{restore:true}))R()});
 }
-document.querySelectorAll("[data-step]").forEach(function (b) {
-  b.addEventListener("click", function () {
-    var parts = b.getAttribute("data-step").split(":");
-    var key = parts[0], delta = parseInt(parts[1], 10);
-    form[key] = Math.max(0, Math.min(20, form[key] + delta));
-    form.pmHosted = Math.max(0, Math.min(form.pm, form.pmHosted || 0));
-    form.hosted = Math.max(0, Math.min(form.eve, form.hosted || 0));
-    renderFormCalc();
-  });
-});
-function setDutyUI(on) {
-  var b = document.getElementById("f-duty");
-  b.classList.toggle("on", !!on);
-  b.setAttribute("aria-checked", on ? "true" : "false");
+async function copyJ(){const t=$('ta');if(!t)return;
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(t.value);return}}catch(e){}
+  t.select();t.setSelectionRange(0,t.value.length);
+  try{if(document.execCommand('copy'))return}catch(e){}
+  warn('自动复制失败，请长按已选中的文字，手动复制。');
 }
-document.getElementById("f-duty").addEventListener("click", function () {
-  form.duty = !form.duty; setDutyUI(form.duty); renderFormCalc();
-});
-document.querySelectorAll("#eve-seg button").forEach(function (b) {
-  b.addEventListener("click", function () { form.eveMode = b.getAttribute("data-eve-mode"); if (form.eveMode === "down" && (form.downPay === undefined || form.downPay === null)) form.downPay = DOWN_PAY; renderFormCalc(); });
-});
-document.getElementById("btn-add-other").addEventListener("click", function () {
-  if (!form) return;
-  form.other.push({ name: "", amount: "" }); renderOtherList(); renderFormCalc();
-});
-document.getElementById("f-date").addEventListener("change", function (e) {
-  if (e.target.value) openForm(e.target.value);
-});
-["f-tip-cash", "f-tip-wx"].forEach(function (id) {
-  document.getElementById(id).addEventListener("input", function (e) {
-    form[id === "f-tip-cash" ? "tipCash" : "tipWx"] = e.target.value;
-    renderFormCalc();
-  });
-});
-document.getElementById("btn-save").addEventListener("click", function () {
-  if (!form || !form.date) return;
-  records[form.date] = {
-    duty: form.duty, pm: form.duty ? form.pm : 0, eve: form.eveMode === "rooms" ? form.eve : 0, eveMode: form.eveMode,
-    tipCash: parseInt(document.getElementById("f-tip-cash").value, 10) || 0,
-    tipWx: parseInt(document.getElementById("f-tip-wx").value, 10) || 0,
-    note: document.getElementById("f-note").value.trim(),
-    other: (form.other || []).filter(function (o) { return (o.name || "").trim() || (parseInt(o.amount, 10) || 0) > 0; }).map(function (o) { return { name: (o.name || "").trim() || "其他收入", amount: parseInt(o.amount, 10) || 0 }; }),
-    roomPrice: form.roomPrice, basePay: form.basePay, downPay: downPayOf(form), pmHosted: form.pmHosted || 0, hosted: form.hosted || 0
-  };
-  toast("已保存 " + niceDate(form.date) + " · " + fmt(recSalary(records[form.date])));
-  saveState();
-  showView("home");
-});
-document.getElementById("btn-delete").addEventListener("click", function () {
-  if (form && records[form.date]) { delete records[form.date]; saveState(); toast("已删除这一天"); }
-  showView("home");
-});
-
-/* ---------- 首页快捷操作 ---------- */
-document.getElementById("btn-quick-add").addEventListener("click", function () {
-  var ts = todayStr(), r = records[ts];
-  if (!r) {
-    r = { duty: false, pm: 0, eve: 0, eveMode: "rooms", other: [], tipCash: 0, tipWx: 0, note: "", roomPrice: settings.roomPrice, basePay: settings.basePay };
-    records[ts] = r;
-  }
-  if (eveModeOf(r) !== "rooms") {
-    toast(eveModeOf(r) === "down" ? "今晚下楼，不看包间" : eveModeOf(r) === "fruit" ? "今晚水果间，不看包间" : "今晚休息，不看包间");
-    return;
-  }
-  r.eve = Math.min(20, r.eve + 1);
-  saveState();
-  toast("晚上 +1 间 · 今天 " + fmt(recSalary(r)));
-  renderHome();
-});
-document.getElementById("btn-today-edit").addEventListener("click", function () { openForm(todayStr()); });
-document.getElementById("btn-import").addEventListener("click", function () {
-  document.getElementById("import-file").click();
-});
-document.getElementById("import-file").addEventListener("change", function (e) {
-  var f = e.target.files && e.target.files[0];
-  if (!f) return;
-  var rd = new FileReader();
-  rd.onload = function () {
-    try {
-      var data = JSON.parse(rd.result);
-      if (!data || typeof data !== "object" || !data.records || typeof data.records !== "object") throw new Error("bad backup");
-      var n = Object.keys(data.records).length;
-      if (!confirm("导入备份会覆盖当前全部记录和设置（备份里共 " + n + " 天记录），确定导入吗？")) return;
-      if (data.settings && typeof data.settings === "object") {
-        settings = {
-          mode: data.settings.mode || "ten",
-          roomPrice: +data.settings.roomPrice || 80,
-          basePay: +data.settings.basePay || 30,
-          attendanceBonus: (data.settings.attendanceBonus === undefined || data.settings.attendanceBonus === null) ? 500 : Math.max(0, +data.settings.attendanceBonus || 0)
-        };
-        if (settings.mode !== "ten" && settings.mode !== "month") settings.mode = "ten";
-      }
-      records = data.records;
-      attendance = (data.attendance && typeof data.attendance === "object") ? data.attendance : {};
-      Object.keys(attendance).forEach(function (k) { attendance[k] = +attendance[k] || 0; });
-      saveState();
-      renderSettings(); renderHome(); renderCal(); renderSettle();
-      toast("备份已导入，共 " + n + " 天记录");
-    } catch (err) {
-      alert("这个文件不是有效的备份，导入失败。");
-    }
-    e.target.value = "";
-  };
-  rd.readAsText(f);
-});
-document.getElementById("btn-clear").addEventListener("click", function () {
-  if (!confirm("确定清空全部记录吗？清空后本机保存的数据也会一起删掉。")) return;
-  records = {}; saveState(); toast("已清空全部记录"); renderHome();
-});
-
-/* ---------- 结算 ---------- */
-function renderSettle() {
-  document.getElementById("settle-sub").textContent =
-    (settings.mode === "ten" ? "十天发：1–10、11–20、21–月底一期。" : "月发：每月一期。") +
-    "薪资不含小费，小费在括号里单独显示，其他收入计入薪资。";
-  var seen = {}, cycles = [];
-  function push(c) { var key = c.start; if (!seen[key]) { seen[key] = 1; cycles.push(c); } }
-  Object.keys(records).forEach(function (k) { push(cycleOf(k)); });
-  var tp0 = todayParts();
-  if (settings.mode === "ten") {
-    // 本月三个周期不管有没有记录都显示
-    push(cycleOf(ds(tp0.y, tp0.m, 1)));
-    push(cycleOf(ds(tp0.y, tp0.m, 11)));
-    push(cycleOf(ds(tp0.y, tp0.m, 21)));
-  } else {
-    push(cycleOf(todayStr()));
-  }
-  cycles.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-  var cur = cycleOf(todayStr());
-
-  document.getElementById("cycle-list").innerHTML = cycles.map(function (c) {
-    var t = cycleTotals(c);
-    var isCur = c.start === cur.start;
-    var hasRec = Object.keys(records).some(function (k) { return inCycle(k, c); });
-    var status = isCur ? '<span class="badge now">进行中</span>'
-      : (todayStr() > c.payday ? '<span class="badge">应已发放</span>' : '<span class="badge wait">待发薪</span>');
-    if (!hasRec) status += '<span class="badge empty">无记录</span>';
-    var canAtt = settings.mode === "month" || parseDS(c.start).d === 21;
-    var mk = monthKeyOf(c.start), attOn = hasAtt(mk);
-    var attAmt = attOn ? (+attendance[mk] || 0) : (settings.attendanceBonus || 0);
-    return '<div class="card' + (isCur ? " cur" : "") + '">' +
-      '<div class="cycle-head"><span class="cycle-title">' + esc(c.label) + "</span>" + status + "</div>" +
-      '<div class="cycle-mid"><span class="cycle-meta">' + niceDate(c.start) + " – " + niceDate(c.end) +
-      "<br>" + (hasRec ? t.days + " 天" + (t.restDays ? " · 休息 " + t.restDays + " 天" : "") + " · " + t.rooms + " 间" : "还没有记录") + '</span>' +
-      '<span class="cycle-amt num">' + fmt(t.salary) + (t.tips > 0 ? ' <span class="paren">(' + t.tips + ")</span>" : "") + "</span></div>" +
-      '<div class="cycle-foot">预计 ' + niceDate(c.payday) + " 发薪（可能延迟）" +
-      (t.attendance > 0 ? ' · <span style="color:var(--accent);font-weight:700">全勤 ' + fmt(t.attendance) + "（已计入本期）</span>" : "") +
-      (t.fruit > 0 ? ' · <span class="fruit-tag">水果间 ' + fmt(t.fruit) + "（次月3号发，不计入本期）</span>" : "") +
-      (t.other > 0 ? " · 其他收入 " + fmt(t.other) + "（已计入薪资）" : "") +
-      (t.tips > 0 ? ' · <span class="tip-color">小费现金 ' + fmt(t.tipCash) + " / 微信 " + fmt(t.tipWx) + "，不计入薪资</span>" : "") + "</div>" +
-      (canAtt ? '<div class="att-row"><div><div class="att-label">全勤 ＋' + fmt(attAmt) + '</div><div class="att-note">' +
-        (settings.mode === "ten" ? "算进本期（每月最后一期）" : "算进当月") + "，关掉就不算</div></div>" +
-        '<button type="button" class="switch' + (attOn ? " on" : "") + '" data-att="' + mk + '" role="switch" aria-checked="' + (attOn ? "true" : "false") + '" aria-label="全勤"><span class="track"></span></button></div>' : "") +
-      "</div>";
-  }).join("");
-
-  document.querySelectorAll("#cycle-list [data-att]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var mk = b.getAttribute("data-att");
-      if (hasAtt(mk)) { delete attendance[mk]; toast("全勤已关"); }
-      else { attendance[mk] = settings.attendanceBonus || 0; toast("全勤已开 · ＋" + fmt(attendance[mk])); }
-      saveState();
-      renderSettle();
-    });
-  });
-
-  var fruitGroups = fruitTotals();
-  document.getElementById("fruit-list").innerHTML = fruitGroups.length ? fruitGroups.map(function (g) {
-    var dayLabels = g.days.map(function (k) { var p = parseDS(k); return p.m + "月" + p.d + "日"; }).join("、");
-    return '<div class="fruit-card"><div class="cycle-head"><span class="cycle-title">' + esc(g.label) + "</span>" +
-      '<span class="cycle-amt num">' + fmt(g.total) + "</span></div>" +
-      '<div class="small muted" style="margin-top:6px;">来自 ' + dayLabels + "（共 " + g.days.length + " 天）· 不计入本期薪资</div></div>";
-  }).join("") : '<div class="card-box"><div class="empty" style="padding:10px 0">还没有水果间记录。</div></div>';
-
-  var tp = todayParts(), rooms = 0, tips = 0, days = 0, sum = 0, best = 0;
-  Object.keys(records).forEach(function (k) {
-    var p = parseDS(k); if (p.y !== tp.y || p.m !== tp.m) return;
-    var r = records[k], s = recSalary(r);
-    rooms += recRooms(r); tips += recTips(r); if (!isWholeRest(r)) days += 1; sum += s;
-    if (s > best) best = s;
-  });
-  document.getElementById("stat-rooms").textContent = rooms + " 间";
-  document.getElementById("stat-tips").textContent = fmt(tips);
-  document.getElementById("stat-avg").textContent = days ? fmt(Math.round(sum / days)) : "¥0";
-  document.getElementById("stat-best").textContent = fmt(best);
+/* ---- 编辑 ---- */
+function newRecord(d){return {date:d,aft:{on:false,n:0,t:0},night:{type:'rooms',n:0,t:0},cash:0,wx:0,others:[],note:'',price:S.settings.price,min:S.settings.min}}
+function openEd(d){if(!validDate(d))return;const r=S.records[d];ed=clone(r??newRecord(d));ed._new=!r;edStart=JSON.stringify(ed);form()}
+function nightType(t){const N=ed.night;N.type=t;if(t==='down')N.downPay??=100;form()}
+function stp(w,k,x){const o=ed[w];o[k]=Math.max(0,Math.min(20,(o[k]||0)+x));if(k=='n')o.t=Math.min(o.t||0,o.n);if(k=='t')o.t=Math.min(o.t,o.n);form()}
+const st=(w,lab)=>`<div class="f"><label>${lab}</label><div class="mini"><button class="pill" onclick="stp('${w}','n',-1)">−</button><b>${ed[w].n||0}</b><button class="pill" onclick="stp('${w}','n',1)">＋</button></div></div><div class="f"><label>其中招待间<small>不能超过总间数</small></label><div class="mini"><button class="pill" onclick="stp('${w}','t',-1)">−</button><b>${ed[w].t||0}</b><button class="pill" onclick="stp('${w}','t',1)">＋</button></div></div>`;
+function form(){const N=ed.night,T=[['rooms','看包间'],['down','下楼接待'],['fruit','水果间'],['rest','休息']];
+sheet(`<h2>${ed._new?'记一笔':'编辑记录'}</h2><div class="f"><label>日期</label><input type="date" value="${ed.date}" ${ed._new?'':'disabled'} onchange="chD(this.value)"></div>
+<div class="f"><label>下午值班</label><input type="checkbox" switch ${ed.aft.on?'checked':''} onchange="ed.aft.on=this.checked;form()"></div>${ed.aft.on?st('aft','下午包间'):''}
+<div class="lab" style="margin-top:18px">晚上</div><div class="seg">${T.map(t=>`<button class="${N.type==t[0]?'on':''}" onclick="nightType('${t[0]}')">${t[1]}</button>`).join('')}</div>
+${N.type=='rooms'?st('night','晚上包间'):N.type=='down'?`<p class="sub" style="font-size:14px">下楼接待 ${yen(downAmount(N))}，不另加保底。</p>`:N.type=='fruit'?'<p class="sub" style="font-size:14px">水果间 ¥120，不计入本期工资，次月3日单独发。</p>':''}
+<div class="lab">小费（不计入工资）</div><div class="f"><label>现金小费</label><input type="number" inputmode="decimal" value="${ed.cash||''}" oninput="ed.cash=+this.value||0;pv()"></div><div class="f"><label>微信小费</label><input type="number" inputmode="decimal" value="${ed.wx||''}" oninput="ed.wx=+this.value||0;pv()"></div>
+<div class="lab">其他收入（计入工资）</div>${ed.others.map((o,i)=>`<div class="f"><input type="text" placeholder="名称" value="${esc(o.name)}" oninput="ed.others[${i}].name=this.value"><input type="number" inputmode="decimal" placeholder="金额" value="${o.amt||''}" oninput="ed.others[${i}].amt=+this.value||0;pv()" style="width:100px"><button class="btn d" style="padding:6px 10px" onclick="ed.others.splice(${i},1);form()">✕</button></div>`).join('')}
+<div class="acts" style="justify-content:flex-start"><button class="btn pill" onclick="ed.others.push({name:'',amt:0});form()">＋ 添加一条</button></div>
+<div class="lab">备注</div><textarea oninput="ed.note=this.value">${esc(ed.note||'')}</textarea><div class="pv" id="pv"></div>
+<div class="acts">${ed._new?'':'<button class="btn d" onclick="delR()">删除</button>'}<button class="btn pill" onclick="requestClose()">取消</button><button class="btn p" onclick="sv()">保存</button></div>`);pv()}
+function chD(v){const field=$('ov').querySelector('input[type=date]');if(!validDate(v)){if(field)field.value=ed.date;return}
+  if(v===ed.date)return;
+  if(!own(S.records,v)){ed.date=v;return}
+  const baseline=JSON.parse(edStart);baseline.date=ed.date;
+  if(JSON.stringify(ed)!==JSON.stringify(baseline)&&!window.confirm('该日期已有记录。放弃当前未保存的内容，打开那一天吗？')){if(field)field.value=ed.date;return}
+  openEd(v)
 }
-
-/* ---------- 设置 ---------- */
-function renderSettings() {
-  document.querySelectorAll("#mode-seg button").forEach(function (b) {
-    b.classList.toggle("on", b.getAttribute("data-mode") === settings.mode);
-  });
-  document.getElementById("mode-desc").textContent = settings.mode === "ten"
-    ? "十天发：1–10、11–20、21–月底各一期，发薪日约为 13 / 23 / 下下月 3 号（可能延迟）。"
-    : "月发：每月 1 号到月底一期，发薪日约为次月 3 号。";
-  var rp = document.getElementById("set-room-price"), bp = document.getElementById("set-base-pay");
-  if (document.activeElement !== rp) rp.value = settings.roomPrice;
-  if (document.activeElement !== bp) bp.value = settings.basePay;
-  var ab = document.getElementById("set-att-bonus");
-  if (document.activeElement !== ab) ab.value = settings.attendanceBonus;
+function pv(){const c=calc(ed);$('pv').innerHTML=`<div><span>下午</span><span>${yen(c.a)}</span></div><div><span>晚上</span><span>${yen(c.n)}</span></div><div><span>其他收入</span><span>${yen(c.o)}</span></div>${c.fruit?`<div class="fr"><span>水果间（不计本期）</span><span>${yen(c.fruit)}</span></div>`:''}<div><span class="mute">小费（不计工资）</span><span class="mute">${yen(c.tip)}</span></div><div class="t"><span>应计工资</span><span>${yen(c.wage)}</span></div>`}
+function sv(){if(!ed||!validDate(ed.date))return;
+  if(ed._new&&own(S.records,ed.date)){warn('该日期已有记录，请重新打开那一天编辑。');return}
+  const r=clone(ed);delete r._new;if(r.night.type==='down')r.night.downPay=downAmount(r.night);
+  r.others=r.others.filter(o=>o.name||o.amt);
+  const next=clone(S);try{next.records[r.date]=normalizeRow(r,r.date,next.settings)}catch(e){warn('有无效的记录内容，请检查后重试。');return}
+  if(save(next)){closeS();R()}
 }
-document.querySelectorAll("#mode-seg button").forEach(function (b) {
-  b.addEventListener("click", function () {
-    settings.mode = b.getAttribute("data-mode");
-    saveState();
-    renderSettings(); renderHome();
-    toast(settings.mode === "ten" ? "已切换为十天发" : "已切换为月发");
-  });
-});
-document.getElementById("set-room-price").addEventListener("change", function (e) {
-  var v = parseInt(e.target.value, 10);
-  if (v >= 0) { settings.roomPrice = v; saveState(); toast("每间改为 " + fmt(v) + "（只影响新记录）"); }
-  renderSettings();
-});
-document.getElementById("set-base-pay").addEventListener("change", function (e) {
-  var v = parseInt(e.target.value, 10);
-  if (v >= 0) { settings.basePay = v; saveState(); toast("空包保底改为 " + fmt(v) + "（只影响新记录）"); }
-  renderSettings();
-});
-document.getElementById("set-att-bonus").addEventListener("change", function (e) {
-  var v = parseInt(e.target.value, 10);
-  if (v >= 0) { settings.attendanceBonus = v; saveState(); toast("全勤奖金改为 " + fmt(v) + "（只影响之后新开的全勤）"); }
-  renderSettings();
-});
-document.getElementById("btn-export").addEventListener("click", function () {
-  var payload = { v: 1, exportedAt: new Date().toISOString(), settings: settings, records: records, attendance: attendance };
-  var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement("a");
-  a.href = url; a.download = "记工资-备份-" + todayStr() + ".json";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-  toast("备份已导出");
-});
-
-/* ---------- 自动备份（原生 App：选位置、立即备份、状态回显） ---------- */
-function getBackupJSON() {
-  return JSON.stringify({ v: 1, exportedAt: new Date().toISOString(), settings: settings, records: records, attendance: attendance }, null, 2);
+function delR(){const d=ed.date;ask('删除 '+pdl(d)+' 的记录？',()=>{const next=clone(S);delete next.records[d];if(save(next))R()})}
+async function shareJ(){const t=$('ta').value;if(nativeAvailable()){backupAction('exportBackup');return}
+  try{
+    const f=new File([t],'ji-gong-zi-'+today()+'.json',{type:'application/json'});
+    if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'记工资备份'});return}
+    if(navigator.share){await navigator.share({title:'记工资备份',text:t});return}
+    const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);return
+  }catch(e){if(e.name==='AbortError')return}
+  warn('当前环境未能打开分享，请用「复制」保存备份。');
 }
-function setAutoBackupStatus(text) {
-  var el = document.getElementById("auto-backup-status");
-  if (el) el.textContent = text;
-}
-function postBackupMsg(msg) {
-  try {
-    if (typeof window !== "undefined" && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.backup) {
-      window.webkit.messageHandlers.backup.postMessage(msg);
-    }
-  } catch (e) {}
-}
-document.getElementById("btn-auto-backup-folder").addEventListener("click", function () {
-  postBackupMsg("pickLocation");
-});
-document.getElementById("btn-auto-backup-now").addEventListener("click", function () {
-  postBackupMsg("backupNow");
-  toast("正在备份…");
-});
-
-/* ---------- 启动 ---------- */
-loadState();
-renderHome();
-
-/* ---------- 周期柱状图 + 今晚计数 ---------- */
-document.getElementById("btn-minus").addEventListener("click", function () {
-  var r = records[todayStr()];
-  if (r && eveModeOf(r) === "rooms" && r.eve > 0) {
-    r.eve -= 1;
-    if ((r.hosted || 0) > r.eve) r.hosted = r.eve;
-    saveState();
-    toast("晚上 −1 间 · 今天 " + fmt(recSalary(r)));
-    renderHome();
-  }
-});
-(function () {
-  var base = renderHome;
-  renderHome = function () {
-    base();
-    var ts = todayStr(), c = cycleOf(ts), a = parseDS(c.start), b = parseDS(c.end);
-    var n = b.d - a.d + 1, mx = 250, keys = [], i, k, h = "";
-    for (i = 0; i < n; i++) {
-      k = ds(a.y, a.m, a.d + i); keys.push(k);
-      if (records[k]) mx = Math.max(mx, recSalary(records[k]));
-    }
-    keys.forEach(function (k) {
-      var r = records[k];
-      h += '<i class="' + (k === ts ? "now " : "") + (k > ts ? "fut" : "") + '" style="height:' +
-        (r ? Math.max(Math.round(recSalary(r) / mx * 100), 8) : 4) + '%"></i>';
-    });
-    document.getElementById("cycle-chart").innerHTML = h;
-    document.getElementById("chart-start").textContent = niceDate(c.start) + " 起";
-    document.getElementById("hero-payday").textContent = "预计 " + niceDate(c.payday) + " 发薪";
-
-    var tr = records[ts];
-    var eveEl = document.getElementById("today-eve");
-    var eveSmall = eveEl.parentNode.querySelector("small");
-    eveEl.style.fontSize = "";
-    if (!tr) {
-      eveEl.textContent = 0; if (eveSmall) eveSmall.textContent = "间";
-    } else if (eveModeOf(tr) === "down") {
-      eveEl.textContent = "下楼"; eveEl.style.fontSize = "28px"; if (eveSmall) eveSmall.textContent = "¥" + downPayOf(tr);
-    } else if (eveModeOf(tr) === "fruit") {
-      eveEl.textContent = "水果间"; eveEl.style.fontSize = "26px"; if (eveSmall) eveSmall.textContent = "¥120·次月发";
-    } else if (eveModeOf(tr) === "rest") {
-      eveEl.textContent = "休息"; eveEl.style.fontSize = "28px"; if (eveSmall) eveSmall.textContent = "¥0";
-    } else {
-      eveEl.textContent = tr.eve; if (eveSmall) eveSmall.textContent = "间";
-    }
-    document.getElementById("btn-quick-add").disabled = !!(tr && eveModeOf(tr) !== "rooms");
-    document.getElementById("btn-minus").disabled = !!(tr && eveModeOf(tr) !== "rooms");
-  };
-  renderHome();
-})();
-
-
-/* Presentation only: recalculations, records and backups above are unchanged. */
-(function () {
-  var view = showView, redraw = renderHome;
-  var nav = document.querySelector(".tabbar .segments");
-  var tabs = Array.from(nav.querySelectorAll(".tab"));
-  var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  function animate(el, frames, options) {
-    if (motion.matches || !el || !el.animate) return;
-    if (el.getAnimations) el.getAnimations().forEach(function (a) { a.cancel(); });
-    el.animate(frames, options);
-  }
-  function syncTabs(name) {
-    var index = tabs.findIndex(function (t) { return t.dataset.view === name; });
-    nav.style.setProperty("--nav-index", Math.max(0, index));
-    nav.classList.toggle("no-selection", index < 0);
-    tabs.forEach(function (t, i) {
-      if (i === index) t.setAttribute("aria-current","page"); else t.removeAttribute("aria-current");
-    });
-  }
-  showView = function (name) {
-    var old = currentView;
-    view(name);
-    if (name === "settle") redraw();
-    syncTabs(name);
-    if (old !== name) {
-      animate(document.querySelector("#view-" + name + " .opening"),
-        [{opacity:.45,transform:"translateY(8px)"},{opacity:1,transform:"translateY(0)"}],
-        {duration:225,easing:"cubic-bezier(.2,.7,.2,1)"});
-    }
-  };
-
-  function lineBreakShiftSummary() {
-    var box = document.getElementById("today-summary");
-    if (!box || box.children.length) return;
-    var text = box.textContent.trim();
-    if (!text.includes("（")) return;
-    var first = text.indexOf("（");
-    var parts = [text.slice(0, first).trim()];
-    (text.slice(first).match(/（[^）]+）/g) || []).forEach(function (part) {
-      parts.push(part.slice(1, -1).replace(/(\d+)月(\d+)(号|日)/g, "$1\u2060月\u2060$2\u2060$3"));
-    });
-    box.replaceChildren();
-    parts.forEach(function (part, i) {
-      var line = document.createElement("span");
-      if (i) line.className = "summary-note";
-      line.textContent = part;
-      box.appendChild(line);
-    });
-  }
-  renderHome = function () {
-    var number = document.getElementById("today-eve");
-    var previous = number.textContent;
-    redraw();
-    lineBreakShiftSummary();
-    if (currentView !== "home" || previous === number.textContent) return;
-    animate(number,[{opacity:.58,transform:"translateY(6px) scale(.96)"},{opacity:1,transform:"translateY(0) scale(1)"}],
-      {duration:235,easing:"cubic-bezier(.17,.9,.31,1)"});
-  };
-  syncTabs(currentView);
-  lineBreakShiftSummary();
-})();
-</script>
-</body>
-</html>
+/* ---- 路由 ---- */
+const ic=p=>`<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const TB=[[ic('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),'今天'],[ic('<path d="M5 6.5h14M5 12h14M5 17.5h9"/>'),'账本'],[ic('<rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 10h16M9 3.5v3M15 3.5v3"/>'),'结算'],[ic('<path d="M5 8h8M17 8h2M5 16h2M11 16h8"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'),'设置']];
+function R(){$('v').innerHTML=(loadFailed?'<p class="notice">原账本读取失败，未覆盖原数据。请在设置导入有效备份。</p>':'')+[vToday,vBook,vPay,vSet][tab]();$('v').style.animation='none';$('v').offsetWidth;$('v').style.animation='';
+$('tb').innerHTML=TB.map((t,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};R();scrollTo(0,0)"><span>${t[0]}</span>${t[1]}</button>`).join('')}
+R();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lastDay!==today()){lastDay=today();if(!ed)R()}});
+if(loadFailed)warn('本机原账本未能读取，原数据未改动。请用有效 JSON 备份恢复。');
+</script></body></html>

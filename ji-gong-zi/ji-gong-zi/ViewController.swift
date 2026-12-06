@@ -1,9 +1,14 @@
 import UIKit
-#if compiler(>=6.2)
-import SwiftUI
-import Combine
-#endif
 import WebKit
+
+/// WKUserContentController 持有代理，使用弱引用避免控制器与 WebView 互相持有。
+private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
+    }
+}
 
 /// 单页应用：全屏 WKWebView 加载打包进 App 的 App__UI_v7.html。
 /// 不联网、不登录、不推送；数据存在 WebView 的 localStorage 里，随 App 保留。
@@ -13,10 +18,9 @@ import WebKit
 class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
     private var webView: WKWebView!
     private var pendingDownloadURL: URL?
-#if compiler(>=6.2)
-    private var liquidBarController: UIViewController?
-    private var liquidNavigationModel: AnyObject?
-#endif
+    private var backupInProgress = false
+    private let backupDestinationKey = "autoBackupLastDestination"
+    private let backupErrorKey = "autoBackupLastError"
 
     // MARK: - 自动备份
     private let backupFileName = "记工资-自动备份.json"
@@ -29,23 +33,19 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     override func viewDidLoad() {
         super.viewDidLoad()
         // 页面深色底（#0a0b0e），启动瞬间不闪白
-        view.backgroundColor = UIColor(red: 0.04, green: 0.04, blue: 0.05, alpha: 1)
+        view.backgroundColor = .systemBackground
 
         let config = WKWebViewConfiguration()
         // 默认网站数据仓库：localStorage 等数据随 App 持久保存，重启还在
         config.websiteDataStore = .default()
         // 设置页里“选备份文件夹 / 立即备份”按钮通过这个通道调原生
-        config.userContentController.add(self, name: "backup")
-#if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            config.userContentController.add(self, name: "liquidNavigation")
-        }
-#endif
+        config.userContentController.add(WeakScriptHandler(self), name: "backup")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
         webView.uiDelegate = self
         // 页面自己处理滚动，整页不回弹、不左右晃
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.bounces = false
         webView.scrollView.alwaysBounceVertical = false
         webView.scrollView.alwaysBounceHorizontal = false
@@ -70,7 +70,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     }
 
     private func loadApp() {
-        guard let url = Bundle.main.url(forResource: "App__UI_v7", withExtension: "html") else { return }
+        guard let url = Bundle.main.url(forResource: "App__UI_v7", withExtension: "html") else {
+            let label = UILabel()
+            label.text = "找不到记工资页面，请重新安装此版本。"
+            label.textAlignment = .center
+            label.numberOfLines = 0
+            label.frame = view.bounds
+            label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(label)
+            return
+        }
         // 只读本地文件，不联网；允许读取同目录下的资源
         webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
     }
@@ -78,14 +87,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     // MARK: - 页面加载完成：同步备份状态，第一次用时请用户挑备份位置
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pushBackupStatus()
-#if compiler(>=6.2)
-        if #available(iOS 26.0, *) { activateLiquidBar() }
-#endif
         if backupFileURL() == nil && !UserDefaults.standard.bool(forKey: backupDeclinedKey) && !didPromptBackupLocation {
             didPromptBackupLocation = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
                 guard let self = self else { return }
-                if self.backupFileURL() == nil && !UserDefaults.standard.bool(forKey: self.backupDeclinedKey) {
+                if self.backupFileURL() == nil && !UserDefaults.standard.bool(forKey: self.backupDeclinedKey) && self.presentedViewController == nil && self.view.window != nil {
                     self.promptBackupLocation()
                 }
             }
@@ -114,67 +120,99 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
 
     /// 把最新数据写到备份文件。固定一个文件名，有旧的就盖掉，不会每天多一个文件。
     /// showResult=true 时（用户点了“立即备份一次”），弹一个框说清楚写好了没有、写到哪了。
+    private func validatedJSON(_ result: Any?) -> Data? {
+        guard let json = result as? String, !json.isEmpty,
+              let value = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
+              let root = value as? [String: Any],
+              root["v"] as? Int == 1,
+              root["settings"] is [String: Any],
+              root["records"] is [String: Any],
+              root["attendance"] is [String: Any] else { return nil }
+        return Data(json.utf8)
+    }
+
+    private func setBackupOutcome(destination: String?, error: String?) {
+        let defaults = UserDefaults.standard
+        if let destination = destination {
+            defaults.set(Date(), forKey: lastBackupKey)
+            defaults.set(destination, forKey: backupDestinationKey)
+        }
+        if let error = error { defaults.set(error, forKey: backupErrorKey) }
+        else { defaults.removeObject(forKey: backupErrorKey) }
+        pushBackupStatus()
+    }
+
     private func writeBackup(showResult: Bool = false) {
-        // 向系统多要一点后台时间，保证写完再被停掉（用户立刻划掉也不怕）
+        guard !backupInProgress else {
+            if showResult { showBackupResult(success: false, detail: "已有备份正在进行") }
+            return
+        }
+        backupInProgress = true
         var bgTask: UIBackgroundTaskIdentifier = .invalid
-        bgTask = UIApplication.shared.beginBackgroundTask(withName: "auto-backup") {
-            UIApplication.shared.endBackgroundTask(bgTask)
-            bgTask = .invalid
-        }
-        let finish = {
+        let finish = { [weak self] in
+            self?.backupInProgress = false
             if bgTask != .invalid {
-                UIApplication.shared.endBackgroundTask(bgTask)
+                let current = bgTask
                 bgTask = .invalid
+                UIApplication.shared.endBackgroundTask(current)
             }
         }
-        // getBackupJSON 在页面里，和手动导出的备份格式一模一样，导入能直接认
+        bgTask = UIApplication.shared.beginBackgroundTask(withName: "auto-backup") {
+            finish()
+        }
         webView.evaluateJavaScript("window.getBackupJSON()") { [weak self] result, error in
-            guard let self = self else { finish(); return }
             defer { finish() }
-            guard error == nil, let json = result as? String, !json.isEmpty else {
-                if showResult { self.showBackupResult(success: false, detail: "没拿到数据") }
+            guard let self = self, bgTask != .invalid || UIApplication.shared.applicationState == .active else { return }
+            guard error == nil, let data = self.validatedJSON(result) else {
+                // 账本未初始化或损坏时绝不能用空账本覆盖现有备份。
+                self.setBackupOutcome(destination: nil, error: "未取得有效账本；原备份保留")
+                if showResult { self.showBackupResult(success: false, detail: "未取得有效账本，原备份保留") }
                 return
             }
-            let file = self.backupFileURL()
-            var didAccess = false
-            if let file = file { didAccess = file.startAccessingSecurityScopedResource() }
-            defer { if didAccess { file?.stopAccessingSecurityScopedResource() } }
-            let dest: URL
-            if let file = file {
-                dest = file
-            } else if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-                dest = docs.appendingPathComponent(self.backupFileName)
-            } else {
-                if showResult { self.showBackupResult(success: false, detail: "找不到保存位置") }
+            let fm = FileManager.default
+            let local = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent(self.backupFileName)
+            var localOK = false
+            if let local = local {
+                do { try data.write(to: local, options: [.atomic]); localOK = true } catch {}
+            }
+            if let file = self.backupFileURL() {
+                let accessed = file.startAccessingSecurityScopedResource()
+                defer { if accessed { file.stopAccessingSecurityScopedResource() } }
+                var coordinateError: NSError?
+                var writeError: Error?
+                var wrote = false
+                let coordinator = NSFileCoordinator(filePresenter: nil)
+                coordinator.coordinate(writingItemAt: file, options: .forReplacing, error: &coordinateError) { target in
+                    do {
+                        try data.write(to: target, options: [.atomic])
+                        wrote = true
+                        if let bookmark = try? target.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
+                            UserDefaults.standard.set(bookmark, forKey: self.backupBookmarkKey)
+                            UserDefaults.standard.set(target.deletingLastPathComponent().lastPathComponent, forKey: self.backupFolderNameKey)
+                        }
+                    } catch { writeError = error }
+                }
+                if wrote && coordinateError == nil && writeError == nil {
+                    let destination = "「" + file.deletingLastPathComponent().lastPathComponent + "」/" + file.lastPathComponent
+                    self.setBackupOutcome(destination: destination, error: localOK ? nil : "App 本地镜像写入失败")
+                    if showResult { self.showBackupResult(success: true, detail: destination) }
+                    return
+                }
+                let detail = localOK ? "外部位置写入失败；已保存 App 文稿副本，请重新选择位置" : "外部位置和 App 文稿均写入失败"
+                self.setBackupOutcome(destination: localOK ? "App 文稿/" + self.backupFileName : nil, error: detail)
+                if showResult { self.showBackupResult(success: false, detail: detail) }
                 return
             }
-            do {
-                try Data(json.utf8).write(to: dest, options: [.atomic])
-                UserDefaults.standard.set(Date(), forKey: self.lastBackupKey)
-                self.pushBackupStatus()
-                if showResult { self.showBackupResult(success: true, detail: self.describeDest(dest)) }
-            } catch {
-                if showResult { self.showBackupResult(success: false, detail: "写文件失败") }
-            }
+            let destination = "App 文稿/" + self.backupFileName
+            self.setBackupOutcome(destination: localOK ? destination : nil, error: localOK ? nil : "App 文稿写入失败")
+            if showResult { self.showBackupResult(success: localOK, detail: localOK ? destination : "App 文稿写入失败") }
         }
     }
 
-    /// 说清楚这次写到哪了，让用户在“文件”里能找到
-    private func describeDest(_ dest: URL) -> String {
-        if backupFileURL() != nil {
-            return "你选的「" + dest.deletingLastPathComponent().lastPathComponent + "」"
-        }
-        return "App 文稿（文件 → 我的 iPhone → 记工资）"
-    }
-
-    /// “立即备份一次”点完，弹框说清楚结果
+    /// “立即备份”返回实际写入结果。
     private func showBackupResult(success: Bool, detail: String) {
-        let alert = UIAlertController(
-            title: success ? "已写好" : "没写上",
-            message: success
-                ? "备份在" + detail + "里，文件名：" + backupFileName
-                : "原因：" + detail + "，下次退出再试一次",
-            preferredStyle: .alert)
+        guard view.window != nil, presentedViewController == nil, UIApplication.shared.applicationState == .active else { return }
+        let alert = UIAlertController(title: success ? "备份已保存" : "备份提示", message: detail, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "好", style: .default))
         present(alert, animated: true)
     }
@@ -189,10 +227,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
                 // 文件被移动/改名/删掉后书签失效，丢掉它，下次打开再请用户挑一次
                 UserDefaults.standard.removeObject(forKey: backupBookmarkKey)
                 UserDefaults.standard.removeObject(forKey: backupFolderNameKey)
+                UserDefaults.standard.removeObject(forKey: backupDeclinedKey)
+                UserDefaults.standard.set("备份位置书签已失效，请重新选择", forKey: backupErrorKey)
                 return nil
             }
             return url
         } catch {
+            UserDefaults.standard.removeObject(forKey: backupBookmarkKey)
+            UserDefaults.standard.removeObject(forKey: backupFolderNameKey)
+            UserDefaults.standard.removeObject(forKey: backupDeclinedKey)
+            UserDefaults.standard.set("备份位置不可读取，请重新选择", forKey: backupErrorKey)
             return nil
         }
     }
@@ -201,15 +245,24 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     /// 用户挑一个地方（比如 iCloud 里的“记工资”），系统会把第一份备份存到那儿；
     /// App 记住这个文件的位置，以后每次退出都直接盖掉重写，不用再挑。
     private func presentBackupLocationPicker() {
+        guard presentedViewController == nil, view.window != nil else { return }
         webView.evaluateJavaScript("window.getBackupJSON()") { [weak self] result, error in
             guard let self = self else { return }
-            guard error == nil, let json = result as? String, !json.isEmpty else { return }
-            let temp = FileManager.default.temporaryDirectory.appendingPathComponent(self.backupFileName)
-            do {
-                try Data(json.utf8).write(to: temp, options: [.atomic])
-            } catch {
+            guard error == nil, let data = self.validatedJSON(result) else {
+                self.showBackupResult(success: false, detail: "尚无已保存的有效账本。先记一笔或恢复备份，再选自动备份位置。")
                 return
             }
+            let temp = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+                .appendingPathComponent(self.backupFileName)
+            do {
+                try FileManager.default.createDirectory(at: temp.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: nil)
+                try data.write(to: temp, options: [.atomic])
+            } catch {
+                self.showBackupResult(success: false, detail: "无法生成待保存备份")
+                return
+            }
+            guard self.presentedViewController == nil else { return }
             let picker = UIDocumentPickerViewController(forExporting: [temp], asCopy: true)
             picker.delegate = self
             self.present(picker, animated: true)
@@ -228,9 +281,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
             UserDefaults.standard.set(folderName, forKey: backupFolderNameKey)
             UserDefaults.standard.set(false, forKey: backupDeclinedKey)
             // 这一份已经由系统存好了，记一笔上次备份时间
-            UserDefaults.standard.set(Date(), forKey: lastBackupKey)
-            pushBackupStatus()
-            let alert = UIAlertController(title: "已选好位置", message: "以后每次退出，备份都会写到「" + folderName + "」里，文件名：" + backupFileName + "，每次覆盖。", preferredStyle: .alert)
+            setBackupOutcome(destination: "「" + folderName + "」/" + url.lastPathComponent, error: nil)
+            let alert = UIAlertController(title: "已选好位置", message: "以后每次退出，备份都会写到「" + folderName + "」里，文件名：" + url.lastPathComponent + "，每次覆盖。", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "好", style: .default))
             present(alert, animated: true)
         } catch {
@@ -242,50 +294,70 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        UserDefaults.standard.set(true, forKey: backupDeclinedKey)
+        if backupFileURL() == nil { UserDefaults.standard.set(true, forKey: backupDeclinedKey) }
         pushBackupStatus()
     }
 
     /// 把备份状态写回设置页（位置 + 上次备份时间）
     private func pushBackupStatus() {
+        let defaults = UserDefaults.standard
         var text: String
-        if let name = UserDefaults.standard.string(forKey: backupFolderNameKey), backupFileURL() != nil {
-            text = "自动备份：已开启（" + name + "）"
-        } else if UserDefaults.standard.bool(forKey: backupDeclinedKey) {
-            text = "自动备份：没选位置，先存 App 里，点“选备份位置”可以改到 iCloud"
+        if let file = backupFileURL() {
+            text = "自动备份：已选「" + file.deletingLastPathComponent().lastPathComponent + "」/" + file.lastPathComponent
         } else {
-            text = "自动备份：还没选备份位置"
+            text = "自动备份：App 文稿（可选 iCloud 位置）"
         }
-        if let last = UserDefaults.standard.object(forKey: lastBackupKey) as? Date {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "zh_CN")
-            f.dateFormat = "M月d日 HH:mm"
-            text += " · 上次备份 " + f.string(from: last)
+        if let last = defaults.object(forKey: lastBackupKey) as? Date {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = "yyyy-MM-dd HH:mm"
+            text += " · 上次成功 " + formatter.string(from: last)
+            if let destination = defaults.string(forKey: backupDestinationKey) { text += " · " + destination }
         }
-        let esc = text
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-        webView.evaluateJavaScript("window.setAutoBackupStatus && window.setAutoBackupStatus(\"" + esc + "\")", completionHandler: nil)
+        if let error = defaults.string(forKey: backupErrorKey) { text += " · " + error }
+        guard let encoded = try? JSONSerialization.data(withJSONObject: [text]),
+              let argument = String(data: encoded, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.setAutoBackupStatus && window.setAutoBackupStatus((" + argument + ")[0])", completionHandler: nil)
+    }
+
+    private func exportBackup() {
+        guard presentedViewController == nil, view.window != nil else { return }
+        webView.evaluateJavaScript("window.getExportJSON()") { [weak self] result, error in
+            guard let self = self else { return }
+            guard error == nil, let data = self.validatedJSON(result) else {
+                self.showBackupResult(success: false, detail: "未取得有效账本，无法导出")
+                return
+            }
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+            let file = directory.appendingPathComponent("记工资-备份-" + formatter.string(from: Date()) + ".json")
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
+                try data.write(to: file, options: [.atomic])
+            } catch {
+                self.showBackupResult(success: false, detail: "导出文件写入失败")
+                return
+            }
+            guard self.presentedViewController == nil else { try? FileManager.default.removeItem(at: directory); return }
+            let activity = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            activity.popoverPresentationController?.sourceView = self.view
+            activity.popoverPresentationController?.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
+            activity.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: directory) }
+            self.present(activity, animated: true)
+        }
     }
 
     // MARK: - 页面消息（设置页：选备份文件夹 / 立即备份）
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-#if compiler(>=6.2)
-        if #available(iOS 26.0, *), message.name == "liquidNavigation" {
-            guard message.frameInfo.isMainFrame,
-                  let tab = message.body as? String,
-                  tab.isEmpty || ["home", "cal", "settle"].contains(tab),
-                  let model = liquidNavigationModel as? WageLiquidNavigation else { return }
-            model.tab = tab
-            return
-        }
-#endif
-        guard message.name == "backup", let body = message.body as? String else { return }
+        guard message.name == "backup", message.frameInfo.isMainFrame, message.webView === webView, let body = message.body as? String else { return }
         if body == "pickLocation" {
             presentBackupLocationPicker()
         } else if body == "backupNow" {
             writeBackup(showResult: true)
+        } else if body == "exportBackup" {
+            exportBackup()
         }
     }
 
@@ -313,10 +385,14 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
 
     // MARK: - 文件下载（设置里“导出备份”点的是 blob 下载，WKWebView 默认不处理）
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if navigationAction.shouldPerformDownload {
+        guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        if navigationAction.shouldPerformDownload && url.scheme == "blob" {
             decisionHandler(.download)
-        } else {
+        } else if url.isFileURL, let page = Bundle.main.url(forResource: "App__UI_v7", withExtension: "html"),
+                  url.standardizedFileURL.path == page.standardizedFileURL.path {
             decisionHandler(.allow)
+        } else {
+            decisionHandler(.cancel)
         }
     }
 
@@ -325,11 +401,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if navigationResponse.canShowMIMEType {
-            decisionHandler(.allow)
-        } else {
-            decisionHandler(.download)
+        guard let url = navigationResponse.response.url, url.isFileURL || url.scheme == "blob" else {
+            decisionHandler(.cancel)
+            return
         }
+        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
@@ -337,7 +413,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(suggestedFilename)
+        let safeName = URL(fileURLWithPath: suggestedFilename).lastPathComponent
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + safeName)
         pendingDownloadURL = url
         completionHandler(url)
     }
@@ -355,130 +432,3 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         pendingDownloadURL = nil
     }
 }
-
-#if compiler(>=6.2)
-@available(iOS 26.0, *)
-private final class WageLiquidNavigation: ObservableObject {
-    @Published var tab = "home"
-}
-
-@available(iOS 26.0, *)
-private struct WageLiquidBar: View {
-    @ObservedObject var navigation: WageLiquidNavigation
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let select: (String) -> Void
-
-    @Namespace private var selection
-
-    private func tab(_ key: String, _ title: String) -> some View {
-        let selected = navigation.tab == key
-        return Button { select(key) } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected ? Color.purple : Color.primary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44)
-                .background {
-                    if selected {
-                        Capsule().fill(Color.purple.opacity(0.13))
-                            .matchedGeometryEffect(id: "selection", in: selection)
-                    }
-                }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(title))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    var body: some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 9) {
-                HStack(spacing: 1) {
-                    tab("home", "值班")
-                    tab("cal", "账本")
-                    tab("settle", "发薪")
-                }
-                .padding(4)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: navigation.tab)
-                .glassEffect(.regular, in: Capsule())
-                Button { select("add") } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                        Text("记一笔").font(.subheadline.weight(.semibold)).lineLimit(1)
-                    }
-                    .foregroundStyle(Color.primary)
-                    .padding(.horizontal, 12)
-                    .frame(height: 52)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("记一笔")
-                .glassEffect(.regular.tint(Color.purple.opacity(0.14)).interactive(), in: Capsule())
-            }
-            .padding(.horizontal, 16)
-        }
-    }
-}
-
-@available(iOS 26.0, *)
-extension ViewController {
-    private func activateLiquidBar() {
-        // Do not cover the web navigation until the page confirms the fallback controls exist.
-        let bridge = """
-        (() => {
-            const nav = document.querySelector("nav.tabbar");
-            if (!nav || !document.getElementById("tab-add") ||
-                !window.webkit?.messageHandlers?.liquidNavigation) return false;
-            const send = () => {
-                const selected = nav.querySelector(".tab.on");
-                window.webkit.messageHandlers.liquidNavigation.postMessage(selected?.dataset.view || "");
-            };
-            if (!nav.wageNativeObserver) {
-                const observer = new MutationObserver(send);
-                observer.observe(nav, {subtree:true, attributes:true, attributeFilter:["class"]});
-                nav.wageNativeObserver = observer;
-            }
-            send();
-            return true;
-        })()
-        """
-        webView.evaluateJavaScript(bridge) { [weak self] result, _ in
-            guard let self = self, result as? Bool == true else { return }
-            if self.liquidBarController == nil {
-                let model = WageLiquidNavigation()
-                self.liquidNavigationModel = model
-                let bar = WageLiquidBar(navigation: model) { [weak self] key in
-                    guard let self = self else { return }
-                    let action: String
-                    switch key {
-                    case "add": action = "document.getElementById('tab-add')?.click()"
-                    case "home", "cal", "settle":
-                        action = "document.querySelector(\".tab[data-view='\(key)']\")?.click()"
-                    default: return
-                    }
-                    self.webView.evaluateJavaScript(action, completionHandler: nil)
-                }
-                let host = UIHostingController(rootView: bar)
-                self.addChild(host)
-                host.view.backgroundColor = .clear
-                host.view.translatesAutoresizingMaskIntoConstraints = false
-                self.view.addSubview(host.view)
-                let fit = host.view.widthAnchor.constraint(equalTo: self.view.widthAnchor, constant: -4)
-                fit.priority = .defaultHigh
-                NSLayoutConstraint.activate([
-                    host.view.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
-                    fit,
-                    host.view.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
-                    host.view.heightAnchor.constraint(equalToConstant: 53),
-                    host.view.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 57),
-                ])
-                host.didMove(toParent: self)
-                self.liquidBarController = host
-            }
-            self.webView.evaluateJavaScript("document.documentElement.classList.add('native-liquid-glass')", completionHandler: nil)
-        }
-    }
-}
-#endif
