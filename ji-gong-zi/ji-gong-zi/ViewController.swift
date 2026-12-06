@@ -127,7 +127,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         guard let data = UserDefaults.standard.data(forKey: backupBookmarkKey) else { return nil }
         var stale = false
         do {
-            let url = try URL(resolvingBookmarkData: data, options: [.withSecurityScope], relativeTo: nil, bookmarkDataIsStale: &stale)
+            let url = try URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
             if stale {
                 // 文件夹被移动/改名后书签失效，丢掉它，下次打开再请用户挑一次
                 UserDefaults.standard.removeObject(forKey: backupBookmarkKey)
@@ -152,7 +152,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         let gotAccess = url.startAccessingSecurityScopedResource()
         defer { if gotAccess { url.stopAccessingSecurityScopedResource() } }
         do {
-            let data = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+            // iOS 上选文件器给的 URL 本身就带访问权限，书签不用加 withSecurityScope（那是 macOS 才有的）
+            let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             UserDefaults.standard.set(data, forKey: backupBookmarkKey)
             UserDefaults.standard.set(url.lastPathComponent, forKey: backupFolderNameKey)
             UserDefaults.standard.set(false, forKey: backupDeclinedKey)
