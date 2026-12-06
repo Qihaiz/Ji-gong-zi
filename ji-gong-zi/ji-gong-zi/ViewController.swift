@@ -1,4 +1,8 @@
 import UIKit
+#if compiler(>=6.2)
+import SwiftUI
+import Combine
+#endif
 import WebKit
 
 /// 单页应用：全屏 WKWebView 加载打包进 App 的 App__UI_v7.html。
@@ -9,6 +13,10 @@ import WebKit
 class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
     private var webView: WKWebView!
     private var pendingDownloadURL: URL?
+#if compiler(>=6.2)
+    private var liquidBarController: UIViewController?
+    private var liquidNavigationModel: AnyObject?
+#endif
 
     // MARK: - 自动备份
     private let backupFileName = "记工资-自动备份.json"
@@ -28,6 +36,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         config.websiteDataStore = .default()
         // 设置页里“选备份文件夹 / 立即备份”按钮通过这个通道调原生
         config.userContentController.add(self, name: "backup")
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            config.userContentController.add(self, name: "liquidNavigation")
+        }
+#endif
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -65,6 +78,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     // MARK: - 页面加载完成：同步备份状态，第一次用时请用户挑备份位置
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pushBackupStatus()
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) { activateLiquidBar() }
+#endif
         if backupFileURL() == nil && !UserDefaults.standard.bool(forKey: backupDeclinedKey) && !didPromptBackupLocation {
             didPromptBackupLocation = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
@@ -255,6 +271,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
 
     // MARK: - 页面消息（设置页：选备份文件夹 / 立即备份）
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *), message.name == "liquidNavigation" {
+            guard message.frameInfo.isMainFrame,
+                  let tab = message.body as? String,
+                  tab.isEmpty || ["home", "cal", "settle"].contains(tab),
+                  let model = liquidNavigationModel as? WageLiquidNavigation else { return }
+            model.tab = tab
+            return
+        }
+#endif
         guard message.name == "backup", let body = message.body as? String else { return }
         if body == "pickLocation" {
             presentBackupLocationPicker()
@@ -329,3 +355,124 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         pendingDownloadURL = nil
     }
 }
+
+#if compiler(>=6.2)
+@available(iOS 26.0, *)
+private final class WageLiquidNavigation: ObservableObject {
+    @Published var tab = "home"
+}
+
+@available(iOS 26.0, *)
+private struct WageLiquidBar: View {
+    @ObservedObject var navigation: WageLiquidNavigation
+    let select: (String) -> Void
+
+    private func tab(_ key: String, _ title: String, _ icon: String) -> some View {
+        let selected = navigation.tab == key
+        return Button { select(key) } label: {
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 2) {
+                    Image(systemName: icon).font(.system(size: 19, weight: .semibold))
+                    Text(title).font(.caption2.weight(.semibold)).lineLimit(1)
+                }
+                Image(systemName: icon).font(.system(size: 21, weight: .semibold))
+            }
+            .foregroundStyle(selected ? Color.accentColor : Color.primary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 51)
+            .background {
+                if selected { Capsule().fill(Color.accentColor.opacity(0.14)) }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    var body: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 9) {
+                HStack(spacing: 1) {
+                    tab("home", "值班台", "house")
+                    tab("cal", "账本", "calendar")
+                    tab("settle", "发薪", "clock")
+                }
+                .padding(4)
+                .glassEffect(.regular, in: Capsule())
+                Button { select("add") } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                        .frame(width: 55, height: 55)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("记一笔")
+                .glassEffect(.regular.tint(.blue.opacity(0.20)).interactive(), in: Circle())
+            }
+            .padding(.horizontal, 12)
+        }
+    }
+}
+
+@available(iOS 26.0, *)
+extension ViewController {
+    private func activateLiquidBar() {
+        // Do not cover the web navigation until the page confirms the fallback controls exist.
+        let bridge = """
+        (() => {
+            const nav = document.querySelector("nav.tabbar");
+            if (!nav || !document.getElementById("tab-add") ||
+                !window.webkit?.messageHandlers?.liquidNavigation) return false;
+            const send = () => {
+                const selected = nav.querySelector(".tab.on");
+                window.webkit.messageHandlers.liquidNavigation.postMessage(selected?.dataset.view || "");
+            };
+            if (!nav.wageNativeObserver) {
+                const observer = new MutationObserver(send);
+                observer.observe(nav, {subtree:true, attributes:true, attributeFilter:["class"]});
+                nav.wageNativeObserver = observer;
+            }
+            send();
+            return true;
+        })()
+        """
+        webView.evaluateJavaScript(bridge) { [weak self] result, _ in
+            guard let self = self, result as? Bool == true else { return }
+            if self.liquidBarController == nil {
+                let model = WageLiquidNavigation()
+                self.liquidNavigationModel = model
+                let bar = WageLiquidBar(navigation: model) { [weak self] key in
+                    guard let self = self else { return }
+                    let action: String
+                    switch key {
+                    case "add": action = "document.getElementById('tab-add')?.click()"
+                    case "home", "cal", "settle":
+                        action = "document.querySelector(\".tab[data-view='\(key)']\")?.click()"
+                    default: return
+                    }
+                    self.webView.evaluateJavaScript(action, completionHandler: nil)
+                }
+                let host = UIHostingController(rootView: bar)
+                self.addChild(host)
+                host.view.backgroundColor = .clear
+                host.view.translatesAutoresizingMaskIntoConstraints = false
+                self.view.addSubview(host.view)
+                let fit = host.view.widthAnchor.constraint(equalTo: self.view.widthAnchor, constant: -4)
+                fit.priority = .defaultHigh
+                NSLayoutConstraint.activate([
+                    host.view.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
+                    fit,
+                    host.view.widthAnchor.constraint(lessThanOrEqualToConstant: 536),
+                    host.view.heightAnchor.constraint(equalToConstant: 65),
+                    host.view.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor, constant: -5),
+                ])
+                host.didMove(toParent: self)
+                self.liquidBarController = host
+            }
+            self.webView.evaluateJavaScript("document.documentElement.classList.add('native-liquid-glass')", completionHandler: nil)
+        }
+    }
+}
+#endif
