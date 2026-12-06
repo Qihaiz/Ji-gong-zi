@@ -966,6 +966,20 @@ nav.tabbar{
       <input type="file" id="import-file" accept=".json,application/json" style="display:none">
     </div>
 
+    <div class="sec-head"><span class="sec-title">自动备份</span></div>
+    <div class="card-box">
+      <p class="small muted" style="line-height:1.65;margin:0 0 12px">
+        每次退出 App，自动把最新数据写一份到你挑的文件夹里（就一个文件，每次盖掉重写）。证书掉了、App 打不开，备份还在文件夹里。
+      </p>
+      <p class="small" style="line-height:1.65;margin:0 0 12px" id="auto-backup-status">还没选备份文件夹</p>
+      <div class="btn-row" style="margin-bottom:10px">
+        <button class="btn btn-primary" id="btn-auto-backup-folder" type="button">选备份文件夹</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btn-auto-backup-now" type="button">立即备份一次</button>
+      </div>
+    </div>
+
     <div style="text-align:center;margin-top:16px">
       <button class="link-btn" type="button" onclick="showView('home')">返回首页</button>
     </div>
@@ -1678,6 +1692,29 @@ document.getElementById("btn-export").addEventListener("click", function () {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   toast("备份已导出");
+});
+
+/* ---------- 自动备份（原生 App：选文件夹、立即备份、状态回显） ---------- */
+function getBackupJSON() {
+  return JSON.stringify({ v: 1, exportedAt: new Date().toISOString(), settings: settings, records: records, attendance: attendance }, null, 2);
+}
+function setAutoBackupStatus(text) {
+  var el = document.getElementById("auto-backup-status");
+  if (el) el.textContent = text;
+}
+function postBackupMsg(msg) {
+  try {
+    if (typeof window !== "undefined" && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.backup) {
+      window.webkit.messageHandlers.backup.postMessage(msg);
+    }
+  } catch (e) {}
+}
+document.getElementById("btn-auto-backup-folder").addEventListener("click", function () {
+  postBackupMsg("pickFolder");
+});
+document.getElementById("btn-auto-backup-now").addEventListener("click", function () {
+  postBackupMsg("backupNow");
+  toast("正在备份…");
 });
 
 /* ---------- 启动 ---------- */
