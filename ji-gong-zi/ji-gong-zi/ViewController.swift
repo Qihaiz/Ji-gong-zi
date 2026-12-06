@@ -365,24 +365,26 @@ private final class WageLiquidNavigation: ObservableObject {
 @available(iOS 26.0, *)
 private struct WageLiquidBar: View {
     @ObservedObject var navigation: WageLiquidNavigation
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let select: (String) -> Void
 
-    private func tab(_ key: String, _ title: String, _ icon: String) -> some View {
+    @Namespace private var selection
+
+    private func tab(_ key: String, _ title: String) -> some View {
         let selected = navigation.tab == key
         return Button { select(key) } label: {
-            ViewThatFits(in: .vertical) {
-                VStack(spacing: 2) {
-                    Image(systemName: icon).font(.system(size: 19, weight: .semibold))
-                    Text(title).font(.caption2.weight(.semibold)).lineLimit(1)
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? Color.purple : Color.primary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+                .background {
+                    if selected {
+                        Capsule().fill(Color.purple.opacity(0.13))
+                            .matchedGeometryEffect(id: "selection", in: selection)
+                    }
                 }
-                Image(systemName: icon).font(.system(size: 21, weight: .semibold))
-            }
-            .foregroundStyle(selected ? Color.accentColor : Color.primary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 51)
-            .background {
-                if selected { Capsule().fill(Color.accentColor.opacity(0.14)) }
-            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -394,24 +396,28 @@ private struct WageLiquidBar: View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 9) {
                 HStack(spacing: 1) {
-                    tab("home", "值班台", "house")
-                    tab("cal", "账本", "calendar")
-                    tab("settle", "发薪", "clock")
+                    tab("home", "值班")
+                    tab("cal", "账本")
+                    tab("settle", "发薪")
                 }
                 .padding(4)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: navigation.tab)
                 .glassEffect(.regular, in: Capsule())
                 Button { select("add") } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                        .frame(width: 55, height: 55)
-                        .contentShape(Circle())
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                        Text("记一笔").font(.subheadline.weight(.semibold)).lineLimit(1)
+                    }
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 12)
+                    .frame(height: 52)
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("记一笔")
-                .glassEffect(.regular.tint(.blue.opacity(0.20)).interactive(), in: Circle())
+                .glassEffect(.regular.tint(Color.purple.opacity(0.14)).interactive(), in: Capsule())
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
         }
     }
 }
@@ -464,9 +470,9 @@ extension ViewController {
                 NSLayoutConstraint.activate([
                     host.view.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
                     fit,
-                    host.view.widthAnchor.constraint(lessThanOrEqualToConstant: 536),
-                    host.view.heightAnchor.constraint(equalToConstant: 65),
-                    host.view.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor, constant: -5),
+                    host.view.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+                    host.view.heightAnchor.constraint(equalToConstant: 53),
+                    host.view.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 57),
                 ])
                 host.didMove(toParent: self)
                 self.liquidBarController = host
