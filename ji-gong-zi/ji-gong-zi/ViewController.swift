@@ -19,12 +19,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     private let backupQueue = DispatchQueue(label: "com.ktv.wage.backup", qos: .utility)
     private var backupInProgress = false
     private var backupAgain = false
+    private var pendingBackup: DispatchWorkItem?
     private var pickerInProgress = false
     private var pickerDirectory: URL?
     private var creatingBackup = false
 
     private enum BackupFailure: LocalizedError {
-        case noData, wrongFile, noAccess, stale, noWrite, noLocalDirectory, emptyOverwrite
+        case noData, wrongFile, noAccess, stale, noWrite, noLocalDirectory, emptyOverwrite, previousRecordsMissing, selectionCount, ledgerState(String)
         var errorDescription: String? {
             switch self {
             case .noData: return "未取得已保存的有效账本"
@@ -33,7 +34,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
             case .stale: return "外部文件授权失效，请重新选择"
             case .noWrite: return "文件服务未完成写入"
             case .noLocalDirectory: return "找不到 App 文稿目录"
-            case .emptyOverwrite: return "空账本不会覆盖已有备份，请先恢复或记录数据"
+            case .emptyOverwrite: return "当前账本没有记录。请先导入旧备份或记录工资，旧备份不会被覆盖。"
+            case .previousRecordsMissing: return "选中的备份包含本机没有的记录。请先导入旧备份，或新建独立备份文件。原文件没有改动。"
+            case .selectionCount: return "只需选中一个自动备份 JSON，再点打开。"
+            case .ledgerState(let reason): return reason
             }
         }
     }
@@ -88,11 +92,23 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
     }
 
     @objc private func appDidEnterBackground() {
+        pendingBackup?.cancel()
+        pendingBackup = nil
         writeBackup()
     }
 
+    private func scheduleBackupAfterSave() {
+        pendingBackup?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingBackup = nil
+            self?.writeBackup()
+        }
+        pendingBackup = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+    }
+
     // 只接受完整 v1 账本，不用解析失败/未初始化的空数据覆盖旧备份。
-    nonisolated private static func validatedBackup(_ value: Any?) throws -> Data {
+    nonisolated private static func validatedBackup(_ value: Any?, allowEmpty: Bool = false) throws -> Data {
         guard let json = value as? String, !json.isEmpty,
               let root = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
               root["v"] as? Int == 1, root["settings"] is [String: Any],
@@ -101,8 +117,34 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
               records.values.allSatisfy({ $0 is [String: Any] }) else {
             throw BackupFailure.noData
         }
-        guard !records.isEmpty || !attendance.isEmpty else { throw BackupFailure.emptyOverwrite }
+        guard allowEmpty || !records.isEmpty || !attendance.isEmpty else { throw BackupFailure.emptyOverwrite }
         return Data(json.utf8)
+    }
+
+    // JS returns an explicit state so a fresh ledger is not confused with an unreadable one.
+    private func prepareBackup(allowEmpty: Bool = false, completion: @escaping (Result<(Data, Bool), Error>) -> Void) {
+        webView.evaluateJavaScript("window.getBackupPreparation()") { result, error in
+            do {
+                if let error = error { throw error }
+                guard let json = result as? String,
+                      let root = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                      let state = root["state"] as? String else { throw BackupFailure.noData }
+                switch state {
+                case "ready", "empty":
+                    let empty = state == "empty"
+                    if empty && !allowEmpty { throw BackupFailure.emptyOverwrite }
+                    completion(.success((try Self.validatedBackup(root["json"], allowEmpty: allowEmpty), empty)))
+                case "saveFailed", "notSaved":
+                    throw BackupFailure.ledgerState("本机账本尚未成功保存。请先手动导出，避免丢失数据。")
+                case "invalid":
+                    throw BackupFailure.ledgerState("原账本格式无法识别，旧文件保留。请先检查或恢复备份。")
+                case "unreadable":
+                    throw BackupFailure.ledgerState("无法读取本机账本，请重启 App 后再试。")
+                default:
+                    throw BackupFailure.noData
+                }
+            } catch { completion(.failure(error)) }
+        }
     }
 
     nonisolated private static func isInsideSandbox(_ url: URL) -> Bool {
@@ -164,12 +206,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
                 self.writeBackup()
             }
         }
-        webView.evaluateJavaScript("window.getBackupJSON()") { [weak self] result, error in
+        prepareBackup { [weak self] result in
             guard let self = self else { finish(); return }
             let data: Data
             do {
-                if let error = error { throw error }
-                data = try Self.validatedBackup(result)
+                data = try result.get().0
             } catch {
                 self.recordBackup(destination: nil, error: error.localizedDescription)
                 if showResult { self.showBackupResult(success: false, detail: error.localizedDescription + "。旧备份保留。") }
@@ -245,7 +286,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
             showBackupResult(success: false, detail: "正在处理备份，请稍后再试。")
             return
         }
-        let alert = UIAlertController(title: "选择自动备份文件", message: "已有「记工资-自动备份.json」就直接选它；否则新建一个。成功授权后，本机账本将更新这个文件。原有手动备份不受影响。", preferredStyle: .alert)
+        let alert = UIAlertController(title: "选择自动备份文件", message: "已有自动备份时可选中一个 JSON，再点打开。也可以新建独立文件（不会覆盖旧文件）。若系统无法授权，仍可手动导出到 iCloud。", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "选择已有备份文件", style: .default) { [weak self] _ in
             DispatchQueue.main.async { self?.openExistingBackupPicker() }
         })
@@ -261,6 +302,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
                 self.writeBackup()
             })
         }
+        alert.addAction(UIAlertAction(title: "手动存到文件", style: .default) { [weak self] _ in
+            DispatchQueue.main.async { self?.exportBackup() }
+        })
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
         present(alert, animated: true)
     }
@@ -269,8 +313,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         guard !pickerInProgress, view.window != nil else { return }
         creatingBackup = false
         pickerInProgress = true
+        recordBackup(destination: nil, error: "请在文件选择器中选中一个 JSON，再点打开。")
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.json], asCopy: false)
-        picker.allowsMultipleSelection = false
+        // Explicit selection mode gives the user a visible Open action rather than relying on single-tap dismissal.
+        picker.allowsMultipleSelection = true
         picker.delegate = self
         presentPicker(picker)
     }
@@ -279,15 +325,15 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         guard !pickerInProgress, view.window != nil else { return }
         creatingBackup = true
         pickerInProgress = true
-        webView.evaluateJavaScript("window.getBackupJSON()") { [weak self] result, error in
+        prepareBackup(allowEmpty: true) { [weak self] result in
             guard let self = self else { return }
             do {
-                if let error = error { throw error }
-                let data = try Self.validatedBackup(result)
+                let (data, _) = try result.get()
                 let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
                 self.pickerDirectory = directory
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let temp = directory.appendingPathComponent(self.backupFileName)
+                let suffix = String(UUID().uuidString.prefix(8))
+                let temp = directory.appendingPathComponent("记工资-自动备份-" + suffix + ".json")
                 try data.write(to: temp, options: [.atomic])
                 let picker = UIDocumentPickerViewController(forExporting: [temp], asCopy: false)
                 picker.delegate = self
@@ -327,63 +373,87 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         creatingBackup = false
     }
 
+    // Compare existing backup keys before binding a destination. A reinstall with an empty or
+    // partially restored ledger must never silently replace a more complete older backup.
+    nonisolated private static func checkExisting(_ url: URL, current: Data) throws {
+        var coordinationError: NSError?
+        var readError: Error?
+        var valid = false
+        NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordinationError) { target in
+            do {
+                let contents = try Data(contentsOf: target)
+                guard let old = try JSONSerialization.jsonObject(with: contents) as? [String: Any],
+                      let saved = try JSONSerialization.jsonObject(with: current) as? [String: Any],
+                      old["v"] == nil || (old["v"] as? Int == 1) || (old["v"] as? String == "1"),
+                      let oldRecords = old["records"] as? [String: Any],
+                      let newRecords = saved["records"] as? [String: Any],
+                      let newAttendance = saved["attendance"] as? [String: Any] else { throw BackupFailure.wrongFile }
+                if let value = old["attendance"], !(value is NSNull), !(value is [String: Any]) { throw BackupFailure.wrongFile }
+                let oldAttendance = old["attendance"] as? [String: Any] ?? [:]
+                guard Set(oldRecords.keys).isSubset(of: Set(newRecords.keys)),
+                      Set(oldAttendance.keys).isSubset(of: Set(newAttendance.keys)) else {
+                    throw BackupFailure.previousRecordsMissing
+                }
+                valid = true
+            } catch { readError = error }
+        }
+        if let error = coordinationError { throw error }
+        if let error = readError { throw error }
+        guard valid else { throw BackupFailure.wrongFile }
+    }
+
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard pickerInProgress else { return }
-        guard let url = urls.first else {
+        guard urls.count == 1, let url = urls.first else {
             finishPicker()
-            recordBackup(destination: nil, error: "未收到文件位置，请重试")
+            recordBackup(destination: nil, error: BackupFailure.selectionCount.localizedDescription)
             return
         }
         let wasCreating = creatingBackup
-        defer { finishPicker() }
-        do {
-            guard url.pathExtension.lowercased() == "json",
-                  url.deletingPathExtension().lastPathComponent.hasPrefix("记工资-自动备份") else {
-                throw BackupFailure.wrongFile
-            }
-            let access = url.startAccessingSecurityScopedResource()
+        guard url.pathExtension.lowercased() == "json",
+              url.deletingPathExtension().lastPathComponent.hasPrefix("记工资-自动备份") else {
+            finishPicker()
+            recordBackup(destination: nil, error: BackupFailure.wrongFile.localizedDescription)
+            return
+        }
+        let access = url.startAccessingSecurityScopedResource()
+        guard access || Self.isInsideSandbox(url) else {
+            finishPicker()
+            recordBackup(destination: nil, error: BackupFailure.noAccess.localizedDescription)
+            return
+        }
+        prepareBackup(allowEmpty: wasCreating) { [weak self] result in
             defer { if access { url.stopAccessingSecurityScopedResource() } }
-            guard access || Self.isInsideSandbox(url) else { throw BackupFailure.noAccess }
-            // Existing files must really contain a wage archive, never overwrite an unrelated JSON.
-            if !wasCreating {
-                var coordinationError: NSError?
-                var readError: Error?
-                var valid = false
-                NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordinationError) { target in
-                    do {
-                        let contents = try Data(contentsOf: target)
-                        guard let root = try JSONSerialization.jsonObject(with: contents) as? [String: Any],
-                              root["v"] as? Int == 1, root["settings"] is [String: Any], root["records"] is [String: Any] else {
-                            throw BackupFailure.wrongFile
-                        }
-                        valid = true
-                    } catch { readError = error }
+            guard let self = self else { return }
+            defer { self.finishPicker() }
+            do {
+                let (current, empty) = try result.get()
+                if !wasCreating { try Self.checkExisting(url, current: current) }
+                let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+                var stale = false
+                let resolved = try URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
+                guard !stale else { throw BackupFailure.stale }
+                let resolvedAccess = resolved.startAccessingSecurityScopedResource()
+                defer { if resolvedAccess { resolved.stopAccessingSecurityScopedResource() } }
+                guard resolvedAccess || Self.isInsideSandbox(resolved) else { throw BackupFailure.noAccess }
+                UserDefaults.standard.set(bookmark, forKey: self.backupBookmarkKey)
+                UserDefaults.standard.set(url.deletingLastPathComponent().lastPathComponent, forKey: self.backupFolderNameKey)
+                UserDefaults.standard.removeObject(forKey: self.backupErrorKey)
+                self.pushBackupStatus()
+                if empty {
+                    self.recordBackup(destination: nil, error: "新备份文件已选定，等待首次有效工资记录；原备份保留。")
+                } else {
+                    self.writeBackup()
                 }
-                if let error = coordinationError { throw error }
-                if let error = readError { throw error }
-                guard valid else { throw BackupFailure.wrongFile }
+            } catch {
+                self.recordBackup(destination: nil, error: "未设置外部备份：" + error.localizedDescription)
             }
-            let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-            var stale = false
-            let resolved = try URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
-            guard !stale else { throw BackupFailure.stale }
-            let resolvedAccess = resolved.startAccessingSecurityScopedResource()
-            defer { if resolvedAccess { resolved.stopAccessingSecurityScopedResource() } }
-            guard resolvedAccess || Self.isInsideSandbox(resolved) else { throw BackupFailure.noAccess }
-            UserDefaults.standard.set(bookmark, forKey: backupBookmarkKey)
-            UserDefaults.standard.set(url.deletingLastPathComponent().lastPathComponent, forKey: backupFolderNameKey)
-            UserDefaults.standard.removeObject(forKey: backupErrorKey)
-            pushBackupStatus()
-            // 只有实际写入成功才更新最后备份时间，不能把选好位置等同于成功。
-            writeBackup()
-        } catch {
-            recordBackup(destination: nil, error: "未能授权外部备份：" + error.localizedDescription)
         }
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         finishPicker()
-        pushBackupStatus()
+        recordBackup(destination: nil, error: "已取消选择，原备份位置不变。")
     }
 
     private func pushBackupStatus() {
@@ -407,10 +477,46 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDo
         webView.evaluateJavaScript("window.setAutoBackupStatus && window.setAutoBackupStatus((" + argument + ")[0])", completionHandler: nil)
     }
 
+    // Manual export uses a unique temporary file and the native share sheet.
+    // It works independently of security-scoped persistent access.
+    private func exportBackup(attempts: Int = 0) {
+        guard view.window != nil, !pickerInProgress else { return }
+        if presentedViewController != nil {
+            if attempts < 20 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.exportBackup(attempts: attempts + 1) }
+            }
+            return
+        }
+        webView.evaluateJavaScript("window.getManualBackupJSON()") { [weak self] result, error in
+            guard let self = self else { return }
+            do {
+                if let error = error { throw error }
+                let data = try Self.validatedBackup(result, allowEmpty: true)
+                let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+                let file = directory.appendingPathComponent("记工资-备份-" + formatter.string(from: Date()) + ".json")
+                try data.write(to: file, options: [.atomic])
+                guard self.presentedViewController == nil else { try? FileManager.default.removeItem(at: directory); return }
+                let activity = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+                activity.popoverPresentationController?.sourceView = self.view
+                activity.popoverPresentationController?.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
+                activity.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: directory) }
+                self.present(activity, animated: true)
+            } catch {
+                self.showBackupResult(success: false, detail: "导出失败：" + error.localizedDescription)
+            }
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "backup", message.frameInfo.isMainFrame, let body = message.body as? String else { return }
         if body == "pickLocation" { presentBackupLocationPicker() }
         else if body == "backupNow" { writeBackup(showResult: true) }
+        else if body == "exportBackup" { exportBackup() }
+        else if body == "dataSaved" { scheduleBackupAfterSave() }
     }
 
     // MARK: - JS 对话框（页面里“清空全部”用 confirm()，没有这个代理弹不出来）
