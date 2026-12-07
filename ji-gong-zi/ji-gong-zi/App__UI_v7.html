@@ -664,6 +664,28 @@ nav.tabbar{
 .tab-add svg{width:20px;height:20px}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* 统一统计卡片：只调整现有 UI，不改变原有计薪与备份。 */
+#cycle-list{padding-left:0}
+#cycle-list .card,#history-list .card{position:relative;margin:0 0 12px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm)}
+#cycle-list .card::before,#cycle-list .card::after{display:none}
+#cycle-list .card.cur{border-color:var(--accent)}
+.period-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.period-stats>div{min-width:0}.period-stats .label{display:block;font-size:12px}
+.period-stats strong{display:block;font-family:var(--num);font-weight:800;font-size:clamp(15px,4.6vw,19px);overflow-wrap:anywhere}
+.cycle-mid{align-items:flex-end}.cycle-mid>span{min-width:0}.cycle-amt{white-space:normal;overflow-wrap:anywhere;text-align:right}
+.cycle-amt small{font-family:inherit;font-size:11px;color:var(--ink2);font-weight:500;display:block;margin-top:4px}
+.cycle-due{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.cycle-due b{font-family:var(--num);font-size:22px;overflow-wrap:anywhere}
+.cycle-pay{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink2);margin-top:12px}
+.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stat-grid .card{min-width:0}
+.stat-v{font-size:clamp(18px,5.8vw,24px);overflow-wrap:anywhere}
+#cal-stat-note{margin:10px 2px 0;font-size:12px;line-height:1.55;color:var(--ink2)}
+#history-settle{margin-top:18px}#history-settle[hidden]{display:none}
+#history-settle>summary{min-height:52px;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700;color:var(--ink)}
+#history-settle>summary::-webkit-details-marker{display:none}
+#history-settle>summary::after{content:"⌄";font-size:20px;color:var(--ink2)}#history-settle[open]>summary::after{transform:rotate(180deg)}
+.history-month{margin-top:14px}.history-month h3{margin:0 0 9px;font-size:15px;color:var(--ink)}
+.wallet-metrics b{font-size:clamp(14px,4.4vw,18px);overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -697,9 +719,9 @@ nav.tabbar{
         <div class="cyc-note"><span id="chart-start">—</span><span id="hero-payday">—</span></div>
       </div>
       <div class="wallet-metrics">
-        <div><span class="m-lbl">包间总数</span><b class="num" id="hero-rooms">0 间</b></div>
-        <div><span class="m-lbl">上班天数</span><b class="num" id="hero-days">0 天</b></div>
-        <div><span class="m-lbl" id="hero-month-label">本月</span><b class="num" id="hero-month">¥0</b></div>
+        <div><span class="m-lbl">本期包间</span><b class="num" id="hero-rooms">0 间</b></div>
+        <div><span class="m-lbl">本期天数</span><b class="num" id="hero-days">0 天</b></div>
+        <div><span class="m-lbl">本期工资</span><b class="num" id="hero-period-wage">¥0</b></div>
       </div>
     </div>
 
@@ -730,7 +752,7 @@ nav.tabbar{
   <!-- 2. 账本 -->
   <section class="view" id="view-cal">
     <div class="page-head">
-      <h1 class="page-title">账本</h1>
+      <h1 class="page-title">日历</h1>
       <p class="page-sub">点任意一天记账或修改。括号内为小费，水果间单独列出。</p>
     </div>
     <div class="cal-shell">
@@ -751,8 +773,16 @@ nav.tabbar{
         <span><i class="dot-fruit"></i>水果间次月发</span>
       </div>
     </div>
-    <div class="sec-head"><span class="sec-title" id="cal-list-title">本月明细</span></div>
-    <div class="feed-list" id="cal-list"></div>
+    <div class="sec-head"><span class="sec-title" id="cal-stat-title">本月统计</span></div>
+    <div class="stat-grid" id="cal-stats">
+      <div class="card"><span class="label">上班天数</span><div class="stat-v num" id="cal-stat-days">0 天</div></div>
+      <div class="card"><span class="label">包间总数</span><div class="stat-v num" id="cal-stat-rooms">0 间</div></div>
+      <div class="card"><span class="label">工资收入</span><div class="stat-v num" id="cal-stat-wage">¥0</div></div>
+      <div class="card"><span class="label">日均工资</span><div class="stat-v num" id="cal-stat-avg">¥0.00</div></div>
+      <div class="card"><span class="label">小费收入</span><div class="stat-v num tip-color" id="cal-stat-tips">¥0</div></div>
+      <div class="card"><span class="label">水果间收入</span><div class="stat-v num" id="cal-stat-fruit">¥0</div></div>
+    </div>
+    <p id="cal-stat-note">工资及日均不含全勤、小费和水果间；其他收入计入工资。</p>
   </section>
 
   <!-- 3. 记一笔 -->
@@ -886,6 +916,7 @@ nav.tabbar{
       </button>
     </div>
     <p class="page-sub" id="settle-sub" style="margin-bottom:14px">—</p>
+    <div class="sec-head"><span class="sec-title" id="settle-month-title">本月</span></div>
     <div id="cycle-list"></div>
 
     <div class="sec-head">
@@ -894,13 +925,10 @@ nav.tabbar{
     </div>
     <div id="fruit-list"></div>
 
-    <div class="sec-head"><span class="sec-title">本月统计</span></div>
-    <div class="stat-grid">
-      <div class="card"><span class="label">包间</span><div class="stat-v num" id="stat-rooms">0 间</div></div>
-      <div class="card"><span class="label">小费</span><div class="stat-v num tip-color" id="stat-tips">¥0</div></div>
-      <div class="card"><span class="label">上班日均</span><div class="stat-v num" id="stat-avg">¥0</div></div>
-      <div class="card"><span class="label">最高一天</span><div class="stat-v num" id="stat-best">¥0</div></div>
-    </div>
+    <details id="history-settle" hidden>
+      <summary><span>历史结算</span><span class="small muted" id="history-count"></span></summary>
+      <div id="history-list"></div>
+    </details>
   </section>
 
   <!-- 5. 设置 -->
@@ -984,7 +1012,7 @@ nav.tabbar{
   <button class="tab" data-view="cal" type="button">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>
-    </svg>账本
+    </svg>日历
   </button>
   <button class="tab-add" id="tab-add" type="button" aria-label="记一笔">
     <span class="fab">
@@ -1189,7 +1217,7 @@ function isPayday(dateStr) {
   if (settings.mode === "month") return p.d === 3;
   return p.d === 3 || p.d === 13 || p.d === 23;
 }
-function cycleTotals(c) {
+function rangeTotals(c) {
   var t = { salary: 0, tips: 0, tipCash: 0, tipWx: 0, rooms: 0, days: 0, other: 0, restDays: 0, fruit: 0, fruitDays: [], attendance: 0 };
   Object.keys(records).forEach(function (k) {
     if (!inCycle(k, c)) return;
@@ -1200,9 +1228,28 @@ function cycleTotals(c) {
     if (fruitPay(r) > 0) { t.fruit += fruitPay(r); t.fruitDays.push(k); }
     if (isWholeRest(r)) t.restDays += 1; else t.days += 1;
   });
+  t.wage = t.salary;
+  t.avg = t.days ? t.wage / t.days : 0;
+  return t;
+}
+function cycleTotals(c) {
+  var t = rangeTotals(c);
   t.attendance = attendanceBonusFor(c);
   t.salary += t.attendance;
   return t;
+}
+function monthTotals(y, m) {
+  return rangeTotals({start: ds(y,m,1), end: ds(y,m,daysInMonth(y,m))});
+}
+function fmtAvg(n) { return "¥" + Number(n || 0).toLocaleString("zh-CN", {minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fullDate(s) { var p = parseDS(s); return p.y + "年" + p.m + "月" + p.d + "日"; }
+function monthCycles(ym) {
+  var p = parseDS(ym + "-01");
+  return (settings.mode === "month" ? [1] : [1,11,21]).map(function(d) { return cycleOf(ds(p.y,p.m,d)); });
+}
+function cycleHeading(c) {
+  var day = parseDS(c.start).d;
+  return settings.mode === "month" ? "本月结算" : (day === 1 ? "第一期统计" : day === 11 ? "第二期统计" : "第三期统计");
 }
 function niceDate(s) { var p = parseDS(s); return p.m + "月" + p.d + "日"; }
 
@@ -1260,15 +1307,7 @@ function renderHome() {
   document.getElementById("hero-rooms").textContent = t.rooms + " 间";
   document.getElementById("hero-days").textContent = t.days + " 天";
 
-  var monthSalary = 0;
-  Object.keys(records).forEach(function (k) {
-    var p = parseDS(k);
-    if (p.y === tp.y && p.m === tp.m) monthSalary += recSalary(records[k]);
-  });
-  var curMk = tp.y + "-" + pad(tp.m);
-  if (hasAtt(curMk)) monthSalary += +attendance[curMk] || 0;
-  document.getElementById("hero-month").textContent = fmt(monthSalary);
-  document.getElementById("hero-month-label").textContent = hasAtt(curMk) ? "本月（含全勤）" : "本月";
+  document.getElementById("hero-period-wage").textContent = fmt(t.wage);
 
   var today = records[ts];
   document.getElementById("today-summary").textContent = today
@@ -1334,25 +1373,14 @@ function renderCal() {
     b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
   });
 
-  document.getElementById("cal-list-title").textContent = y + "年" + m + "月明细";
-  var mkeys = Object.keys(records).filter(function (k) { var p = parseDS(k); return p.y === y && p.m === m; }).sort().reverse();
-  var clist = document.getElementById("cal-list");
-  if (!mkeys.length) {
-    clist.innerHTML = '<div class="empty">这个月还没有记录。</div>';
-  } else {
-    clist.innerHTML = mkeys.map(function (k) {
-      var r = records[k], p = parseDS(k);
-      return '<button class="rec-row" type="button" data-open="' + k + '">' +
-        '<span class="rec-date"><span class="d num">' + p.d + '</span><span class="w">' + WD[weekdayOf(k)] + '</span></span>' +
-        '<span class="rec-mid"><span class="t">' + roomsText(r) + (eveModeOf(r) === "rooms" ? " 间" : "") + '</span>' +
-        '<span class="s" style="display:block">' + daySub(r) + '</span>' +
-        '<span class="s day-sal" style="display:block">' + daySalaryHTML(r, k) + '</span></span>' +
-        '<span class="rec-amt num">' + amtHTML(r) + '</span></button>';
-    }).join("");
-    clist.querySelectorAll("[data-open]").forEach(function (b) {
-      b.addEventListener("click", function () { openForm(b.getAttribute("data-open")); });
-    });
-  }
+  var t = monthTotals(y,m);
+  document.getElementById("cal-stat-title").textContent = (y === tp.y && m === tp.m) ? "本月统计" : y + "年" + m + "月统计";
+  document.getElementById("cal-stat-days").textContent = t.days + " 天";
+  document.getElementById("cal-stat-rooms").textContent = t.rooms + " 间";
+  document.getElementById("cal-stat-wage").textContent = fmt(t.wage);
+  document.getElementById("cal-stat-avg").textContent = fmtAvg(t.avg);
+  document.getElementById("cal-stat-tips").textContent = fmt(t.tips);
+  document.getElementById("cal-stat-fruit").textContent = fmt(t.fruit);
 }
 document.getElementById("cal-prev").addEventListener("click", function () {
   calCursor.m -= 1; if (calCursor.m < 1) { calCursor.m = 12; calCursor.y -= 1; } renderCal();
@@ -1560,81 +1588,68 @@ document.getElementById("btn-clear").addEventListener("click", function () {
 });
 
 /* ---------- 结算 ---------- */
+function cycleCard(c, now) {
+  var t = cycleTotals(c), cur = cycleOf(now), isCur = c.start === cur.start;
+  var canAtt = settings.mode === "month" || parseDS(c.start).d === 21;
+  var mk = monthKeyOf(c.start), attOn = hasAtt(mk), attAmt = attOn ? (+attendance[mk] || 0) : (settings.attendanceBonus || 0);
+  var status = isCur ? '<span class="badge now">进行中</span>' :
+    now < c.start ? '<span class="badge empty">未开始</span>' : now > c.payday ? '<span class="badge">已过预计发薪日</span>' : '<span class="badge wait">待发薪</span>';
+  return '<div class="card' + (isCur ? ' cur' : '') + '">' +
+    '<div class="cycle-head"><span class="cycle-title">' + cycleHeading(c) + '</span>' + status + '</div>' +
+    '<div class="cycle-mid"><span class="cycle-meta">' + niceDate(c.start) + ' – ' + niceDate(c.end) + '</span>' +
+    '<span class="cycle-amt num">' + fmt(t.wage) + '<small>工资收入</small></span></div>' +
+    '<div class="period-stats"><div><span class="label">上班天数</span><strong>' + t.days + ' 天</strong></div>' +
+    '<div><span class="label">包间总数</span><strong>' + t.rooms + ' 间</strong></div>' +
+    '<div><span class="label">日均工资</span><strong>' + fmtAvg(t.avg) + '</strong></div></div>' +
+    (canAtt ? '<div class="att-row"><div><div class="att-label">全勤奖</div><div class="att-note">' + fmt(attAmt) + (attOn ? ' · 已锁定，计入应发' : ' · 开启后计入应发') + '</div></div>' +
+      '<button type="button" class="switch' + (attOn ? ' on' : '') + '" data-att="' + mk + '" role="switch" aria-checked="' + (attOn ? 'true' : 'false') + '" aria-label="全勤奖"><span class="track"></span></button></div>' +
+      '<div class="cycle-due"><span>本期应发</span><b>' + fmt(t.salary) + '</b></div>' : '') +
+    '<div class="cycle-pay"><span>预计发薪</span><span>' + fullDate(c.payday) + '</span></div></div>';
+}
+function monthFruit(ym) {
+  var p = parseDS(ym + "-01"), t = monthTotals(p.y,p.m), pay = fruitPayout(ym + "-01");
+  return {ym:ym, total:t.fruit, days:t.fruitDays.length, date:pay.date};
+}
+function fruitCard(g, current) {
+  var p = parseDS(g.ym + "-01");
+  return '<div class="fruit-card"><div class="cycle-head"><span class="cycle-title">' + (current ? '本月水果间结算' : p.y + '年' + p.m + '月水果间') + '</span>' +
+    '<span class="cycle-amt num">' + fmt(g.total) + '</span></div>' +
+    '<div class="cycle-pay"><span>水果间天数</span><span>' + g.days + ' 天</span></div>' +
+    '<div class="cycle-pay"><span>预计发薪</span><span>' + fullDate(g.date) + '</span></div></div>';
+}
+function settlementMonths(now) {
+  var cur = monthKeyOf(now), seen = Object.create(null);
+  Object.keys(records).forEach(function(k){ seen[monthKeyOf(k)] = true; });
+  Object.keys(attendance).forEach(function(ym){ if (/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) seen[ym] = true; });
+  return Object.keys(seen).filter(function(ym){return ym !== cur;}).sort().reverse();
+}
 function renderSettle() {
-  document.getElementById("settle-sub").textContent =
-    (settings.mode === "ten" ? "十天发：1–10、11–20、21–月底一期。" : "月发：每月一期。") +
-    "薪资不含小费，小费在括号里单独显示，其他收入计入薪资。";
-  var seen = {}, cycles = [];
-  function push(c) { var key = c.start; if (!seen[key]) { seen[key] = 1; cycles.push(c); } }
-  Object.keys(records).forEach(function (k) { push(cycleOf(k)); });
-  var tp0 = todayParts();
-  if (settings.mode === "ten") {
-    // 本月三个周期不管有没有记录都显示
-    push(cycleOf(ds(tp0.y, tp0.m, 1)));
-    push(cycleOf(ds(tp0.y, tp0.m, 11)));
-    push(cycleOf(ds(tp0.y, tp0.m, 21)));
-  } else {
-    push(cycleOf(todayStr()));
-  }
-  cycles.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-  var cur = cycleOf(todayStr());
-
-  document.getElementById("cycle-list").innerHTML = cycles.map(function (c) {
-    var t = cycleTotals(c);
-    var isCur = c.start === cur.start;
-    var hasRec = Object.keys(records).some(function (k) { return inCycle(k, c); });
-    var status = isCur ? '<span class="badge now">进行中</span>'
-      : (todayStr() > c.payday ? '<span class="badge">应已发放</span>' : '<span class="badge wait">待发薪</span>');
-    if (!hasRec) status += '<span class="badge empty">无记录</span>';
-    var canAtt = settings.mode === "month" || parseDS(c.start).d === 21;
-    var mk = monthKeyOf(c.start), attOn = hasAtt(mk);
-    var attAmt = attOn ? (+attendance[mk] || 0) : (settings.attendanceBonus || 0);
-    return '<div class="card' + (isCur ? " cur" : "") + '">' +
-      '<div class="cycle-head"><span class="cycle-title">' + esc(c.label) + "</span>" + status + "</div>" +
-      '<div class="cycle-mid"><span class="cycle-meta">' + niceDate(c.start) + " – " + niceDate(c.end) +
-      "<br>" + (hasRec ? t.days + " 天" + (t.restDays ? " · 休息 " + t.restDays + " 天" : "") + " · " + t.rooms + " 间" : "还没有记录") + '</span>' +
-      '<span class="cycle-amt num">' + fmt(t.salary) + (t.tips > 0 ? ' <span class="paren">(' + t.tips + ")</span>" : "") + "</span></div>" +
-      '<div class="cycle-foot">预计 ' + niceDate(c.payday) + " 发薪（可能延迟）" +
-      (t.attendance > 0 ? ' · <span style="color:var(--accent);font-weight:700">全勤 ' + fmt(t.attendance) + "（已计入本期）</span>" : "") +
-      (t.fruit > 0 ? ' · <span class="fruit-tag">水果间 ' + fmt(t.fruit) + "（次月3号发，不计入本期）</span>" : "") +
-      (t.other > 0 ? " · 其他收入 " + fmt(t.other) + "（已计入薪资）" : "") +
-      (t.tips > 0 ? ' · <span class="tip-color">小费现金 ' + fmt(t.tipCash) + " / 微信 " + fmt(t.tipWx) + "，不计入薪资</span>" : "") + "</div>" +
-      (canAtt ? '<div class="att-row"><div><div class="att-label">全勤 ＋' + fmt(attAmt) + '</div><div class="att-note">' +
-        (settings.mode === "ten" ? "算进本期（每月最后一期）" : "算进当月") + "，关掉就不算</div></div>" +
-        '<button type="button" class="switch' + (attOn ? " on" : "") + '" data-att="' + mk + '" role="switch" aria-checked="' + (attOn ? "true" : "false") + '" aria-label="全勤"><span class="track"></span></button></div>' : "") +
-      "</div>";
+  var now = todayStr(), p = parseDS(now), ym = monthKeyOf(now), history = settlementMonths(now);
+  document.getElementById("settle-sub").textContent = (settings.mode === "ten" ? "十天结算" : "按月结算") + " · 工资、日均不含全勤、小费和水果间；发薪日仅为预计。";
+  document.getElementById("settle-month-title").textContent = p.y + "年" + p.m + "月";
+  document.getElementById("cycle-list").innerHTML = monthCycles(ym).map(function(c){return cycleCard(c, now);}).join("");
+  var otherFruit = history.map(monthFruit), pending = otherFruit.filter(function(g){return g.total > 0 && g.date >= now;}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  document.getElementById("fruit-list").innerHTML = pending.map(function(g){return fruitCard(g,false);}).join("") + fruitCard(monthFruit(ym),true);
+  var details = document.getElementById("history-settle");
+  details.hidden = history.length === 0;
+  document.getElementById("history-count").textContent = history.length + " 个月";
+  document.getElementById("history-list").innerHTML = history.map(function(m){
+    var d = parseDS(m + "-01"), g = monthFruit(m);
+    return '<section class="history-month"><h3>' + d.y + '年' + d.m + '月</h3>' +
+      monthCycles(m).map(function(c){return cycleCard(c,now);}).join("") +
+      (g.total > 0 && g.date < now ? fruitCard(g,false) : '') + '</section>';
   }).join("");
-
-  document.querySelectorAll("#cycle-list [data-att]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var mk = b.getAttribute("data-att");
-      if (hasAtt(mk)) { delete attendance[mk]; toast("全勤已关"); }
-      else { attendance[mk] = settings.attendanceBonus || 0; toast("全勤已开 · ＋" + fmt(attendance[mk])); }
+  document.querySelectorAll("#cycle-list [data-att], #history-list [data-att]").forEach(function(b) {
+    b.addEventListener("click", function() {
+      var mk = b.getAttribute("data-att"), on = !hasAtt(mk);
+      if (on) attendance[mk] = settings.attendanceBonus || 0; else delete attendance[mk];
       saveState();
+      if (!backupSaveFailed) toast(on ? "全勤已开 · ＋" + fmt(attendance[mk]) : "全勤已关");
       renderSettle();
     });
   });
-
-  var fruitGroups = fruitTotals();
-  document.getElementById("fruit-list").innerHTML = fruitGroups.length ? fruitGroups.map(function (g) {
-    var dayLabels = g.days.map(function (k) { var p = parseDS(k); return p.m + "月" + p.d + "日"; }).join("、");
-    return '<div class="fruit-card"><div class="cycle-head"><span class="cycle-title">' + esc(g.label) + "</span>" +
-      '<span class="cycle-amt num">' + fmt(g.total) + "</span></div>" +
-      '<div class="small muted" style="margin-top:6px;">来自 ' + dayLabels + "（共 " + g.days.length + " 天）· 不计入本期薪资</div></div>";
-  }).join("") : '<div class="card-box"><div class="empty" style="padding:10px 0">还没有水果间记录。</div></div>';
-
-  var tp = todayParts(), rooms = 0, tips = 0, days = 0, sum = 0, best = 0;
-  Object.keys(records).forEach(function (k) {
-    var p = parseDS(k); if (p.y !== tp.y || p.m !== tp.m) return;
-    var r = records[k], s = recSalary(r);
-    rooms += recRooms(r); tips += recTips(r); if (!isWholeRest(r)) days += 1; sum += s;
-    if (s > best) best = s;
-  });
-  document.getElementById("stat-rooms").textContent = rooms + " 间";
-  document.getElementById("stat-tips").textContent = fmt(tips);
-  document.getElementById("stat-avg").textContent = days ? fmt(Math.round(sum / days)) : "¥0";
-  document.getElementById("stat-best").textContent = fmt(best);
 }
+
 
 /* ---------- 设置 ---------- */
 function renderSettings() {
