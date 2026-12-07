@@ -969,11 +969,11 @@ nav.tabbar{
     <div class="sec-head"><span class="sec-title">自动备份</span></div>
     <div class="card-box">
       <p class="small muted" style="line-height:1.65;margin:0 0 12px">
-        保存工资或退到后台时自动备份到 App 文稿。可选 iCloud 自动备份文件；若系统无法持续授权，可通过「导出备份」手动存到文件。空账本不会自动覆盖旧备份。
+        保存工资时自动更新本地备份。可选 iCloud Drive 备份位置；外部授权失败不影响本地副本。手动备份统一使用上方「导出备份」。
       </p>
-      <p class="small" style="line-height:1.65;margin:0 0 12px" id="auto-backup-status">自动备份：App 文稿</p>
+      <p class="small" style="line-height:1.65;margin:0 0 12px;white-space:pre-line;overflow-wrap:anywhere" id="auto-backup-status">本地备份：App 文稿</p>
       <div class="btn-row" style="margin-bottom:10px">
-        <button class="btn btn-primary" id="btn-auto-backup-folder" type="button">选备份文件</button>
+        <button class="btn btn-primary" id="btn-auto-backup-folder" type="button">选择自动备份位置</button>
       </div>
       <div class="btn-row">
         <button class="btn" id="btn-auto-backup-now" type="button">立即备份一次</button>
