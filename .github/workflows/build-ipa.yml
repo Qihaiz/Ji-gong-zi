@@ -19,6 +19,9 @@ jobs:
       - name: 取代码
         uses: actions/checkout@v4
 
+      - name: 自动备份数据保护回归测试
+        run: node scripts/test-backup.cjs
+
       - name: 生成 App 图标（图标以 base64 文本存在仓库里，编译前还原成 PNG）
         run: |
           ICON_DIR="ji-gong-zi/ji-gong-zi/Assets.xcassets/AppIcon.appiconset"

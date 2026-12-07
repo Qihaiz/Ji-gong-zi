@@ -969,11 +969,11 @@ nav.tabbar{
     <div class="sec-head"><span class="sec-title">自动备份</span></div>
     <div class="card-box">
       <p class="small muted" style="line-height:1.65;margin:0 0 12px">
-        每次退出 App，自动把最新数据写一份到你挑的地方（就一个文件，每次盖掉重写）。证书掉了、App 打不开，备份还在你选的文件夹里。
+        退到后台时自动备份到 App 文稿。你也可以选择 iCloud 中已有的自动备份 JSON 文件，或新建一个；外部授权失效时仍保留本地副本。空账本不会自动覆盖旧备份。
       </p>
-      <p class="small" style="line-height:1.65;margin:0 0 12px" id="auto-backup-status">还没选备份位置</p>
+      <p class="small" style="line-height:1.65;margin:0 0 12px" id="auto-backup-status">自动备份：App 文稿</p>
       <div class="btn-row" style="margin-bottom:10px">
-        <button class="btn btn-primary" id="btn-auto-backup-folder" type="button">选备份位置</button>
+        <button class="btn btn-primary" id="btn-auto-backup-folder" type="button">选备份文件</button>
       </div>
       <div class="btn-row">
         <button class="btn" id="btn-auto-backup-now" type="button">立即备份一次</button>
@@ -1046,10 +1046,12 @@ var form = null;
 
 /* ---------- 本地持久化（localStorage） ---------- */
 var STORE_KEY = "ktv-wage-v1";
+var backupSaveFailed = false;
 function saveState() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, settings: settings, records: records, attendance: attendance }));
-  } catch (e) {}
+    backupSaveFailed = false;
+  } catch (e) { backupSaveFailed = true; alert("账本未能写入本地存储，请先导出手动备份，不要关闭 App。"); }
 }
 function loadState() {
   try {
@@ -1696,7 +1698,20 @@ document.getElementById("btn-export").addEventListener("click", function () {
 
 /* ---------- 自动备份（原生 App：选位置、立即备份、状态回显） ---------- */
 function getBackupJSON() {
-  return JSON.stringify({ v: 1, exportedAt: new Date().toISOString(), settings: settings, records: records, attendance: attendance }, null, 2);
+  // 自动备份仅使用已经成功落盘的数据，避免将初始化或读取失败的默认账本写出去。
+  if (backupSaveFailed) return "";
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return "";
+    var data = JSON.parse(raw);
+    var isObject = function (v) { return v !== null && typeof v === "object" && !Array.isArray(v); };
+    if (!isObject(data) || data.v !== 1 || !isObject(data.settings) || !isObject(data.records)) return "";
+    if (data.attendance == null) data.attendance = {};
+    if (!isObject(data.attendance) || !Object.keys(data.records).every(function (k) { return isObject(data.records[k]); })) return "";
+    if (!Object.keys(data.records).length && !Object.keys(data.attendance).length) return "";
+    data.exportedAt = new Date().toISOString();
+    return JSON.stringify(data, null, 2);
+  } catch (e) { return ""; }
 }
 function setAutoBackupStatus(text) {
   var el = document.getElementById("auto-backup-status");
@@ -1706,8 +1721,10 @@ function postBackupMsg(msg) {
   try {
     if (typeof window !== "undefined" && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.backup) {
       window.webkit.messageHandlers.backup.postMessage(msg);
+      return;
     }
-  } catch (e) {}
+    toast("请在原生 App 内设置自动备份");
+  } catch (e) { toast("无法打开备份功能，请重试"); }
 }
 document.getElementById("btn-auto-backup-folder").addEventListener("click", function () {
   postBackupMsg("pickLocation");
