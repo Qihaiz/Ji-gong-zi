@@ -9,7 +9,7 @@ const run=(raw,fail=false,mem={},err=false)=>fn({getItem(){if(err)throw Error();
 let n=0;
 function check(name,fn){fn();n++;console.log('PASS '+name)}
 check('saved data',()=>{let r=run(JSON.stringify(valid));assert.equal(r.prep.state,'ready');assert.equal(JSON.parse(r.auto).records['2026-12-07'].downPay,100)});
-check('fresh empty can create new only',()=>{let r=run(null);assert.equal(r.prep.state,'empty');assert.deepEqual(JSON.parse(r.prep.json).records,{});assert.equal(r.auto,'')});
+check('fresh empty cannot auto overwrite',()=>{let r=run(null);assert.equal(r.prep.state,'empty');assert.deepEqual(JSON.parse(r.prep.json).records,{});assert.equal(r.auto,'')});
 check('unsaved memory never overwrites',()=>assert.equal(run(null,false,valid.records).prep.state,'notSaved'));
 check('broken JSON',()=>assert.equal(run('{broken').prep.state,'invalid'));
 check('empty object',()=>assert.equal(run('{}').prep.state,'invalid'));
@@ -24,9 +24,13 @@ check('legacy absent attendance',()=>assert.deepEqual(JSON.parse(run(JSON.string
 check('attendance-only ledger',()=>assert.equal(JSON.parse(run(JSON.stringify({...valid,records:{},attendance:{'2026-12':500}})).auto).attendance['2026-12'],500));
 check('malformed attendance',()=>assert.equal(run(JSON.stringify({...valid,attendance:[]})).prep.state,'invalid'));
 check('storage read failure',()=>assert.equal(run(null,false,{},true).prep.state,'unreadable'));
-check('empty new backup has schema',()=>assert.equal(JSON.parse(run(null).prep.json).v,1));
+check('empty ledger retains export schema',()=>assert.equal(JSON.parse(run(null).prep.json).v,1));
 check('manual export independent of storage',()=>{const src=html.match(/function getManualBackupJSON\(\) \{[\s\S]*?\n\}/)[0];const data=JSON.parse(new Function('settings','records','attendance',src+'\nreturn getManualBackupJSON();')(valid.settings,valid.records,{}));assert.equal(data.records['2026-12-07'].downPay,100)});
 check('save notifies native only after persistence',()=>{const src=html.match(/function saveState\(\) \{[\s\S]*?\n\}/)[0];let calls=[];const f=new Function('localStorage','STORE_KEY','settings','records','attendance','postBackupMsg','alert',src+'\nvar backupSaveFailed=false;saveState();return backupSaveFailed;');assert.equal(f({setItem(){calls.push('save')}},'ktv-wage-v1',valid.settings,valid.records,{},m=>calls.push(m),()=>{}),false);assert.deepEqual(calls,['save','dataSaved']);calls=[];assert.equal(f({setItem(){throw Error()}},'ktv-wage-v1',valid.settings,valid.records,{},m=>calls.push(m),()=>{}),true);assert.deepEqual(calls,[])});
 check('single manual export entry',()=>assert.equal((html.match(/postBackupMsg\("exportBackup"\)/g)||[]).length,1));
-check('backup location button distinct',()=>{assert.equal(html.includes('选择自动备份位置</button>'),true);assert.equal(html.includes('white-space:pre-line;overflow-wrap:anywhere" id="auto-backup-status"'),true)});
+check('automatic backup needs no controls',()=>{assert.equal(/btn-auto-backup-folder|btn-auto-backup-now|pickLocation|backupNow|立即备份一次|选择自动备份位置/.test(html),false);assert.equal(html.includes('id="auto-backup-status"'),true)});
+check('manual import/export/clear retained',()=>{for(const id of ['btn-export','btn-import','btn-clear','import-file'])assert.equal(html.includes('id="'+id+'"'),true)});
+const swift=fs.readFileSync('ji-gong-zi/ji-gong-zi/ViewController.swift','utf8');
+check('native has no external picker or bookmark writes',()=>assert.equal(/UIDocumentPicker|startAccessingSecurityScopedResource|resolvingBookmarkData|\.bookmarkData\(|NSFileCoordinator|writeExternal|pickLocation|backupNow/.test(swift),false));
+check('native local write and share retained',()=>{for(const needle of ['.documentDirectory','data.write(to: file, options: [.atomic])','UIActivityViewController','body == "dataSaved"','body == "exportBackup"'])assert.equal(swift.includes(needle),true)});
 console.log(n+' backup regression checks passed; all inline scripts parse.');
