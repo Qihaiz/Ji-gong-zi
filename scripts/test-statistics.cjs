@@ -18,11 +18,13 @@ function runTests(html,oldHTML){
   ok("monthly average excludes rest",m.days===5&&m.avg===98&&m.restDays===1);
   ok("monthly rooms tips fruit separate",m.rooms===5&&m.tips===40&&m.fruit===120);
   const c=api.monthCycles("2026-12");
-  ok("all three cycles in chronological order",c.map(x=>x.start).join(",")==="2026-12-01,2026-12-11,2026-12-21");
+  ok("all three cycles in chronological order (last day joins next, default on)",c.map(x=>x.start+".."+x.end).join(",")==="2026-11-30..2026-12-10,2026-12-11..2026-12-20,2026-12-21..2026-12-30");
   ok("cross-year payroll rule intact",c[2].payday==="2027-02-03");
-  let t=api.cycleTotals(c[2]);ok("last period base wage and payable distinct",t.wage===210&&t.salary===710&&t.avg===105&&t.attendance===500);
+  let t=api.cycleTotals(c[2]);ok("last period base wage and payable distinct (Dec 31 moved to next cycle)",t.wage===80&&t.salary===580&&t.avg===80&&t.attendance===500);
   ok("first two periods no attendance",api.cycleTotals(c[0]).attendance===0&&api.cycleTotals(c[1]).attendance===0);
-  api.renderHome();ok("home stats current cycle only",nodes["hero-period-wage"].textContent==="¥180"&&nodes["hero-rooms"].textContent==="2 间"&&nodes["hero-days"].textContent==="2 天");
+  ok("Dec 31 belongs to Jan first cycle, pays Jan 13",api.cycleOf("2026-12-31").start==="2026-12-31"&&api.cycleOf("2026-12-31").end==="2027-01-10"&&api.cycleOf("2026-12-31").payday==="2027-01-13");
+  api.settings.lastDayNextCycle=false;ok("switch off restores original cycles",api.monthCycles("2026-12").map(x=>x.start+".."+x.end).join(",")==="2026-12-01..2026-12-10,2026-12-11..2026-12-20,2026-12-21..2026-12-31");api.settings.lastDayNextCycle=true;
+  api.renderHome();ok("home stats current cycle only",nodes["hero-period-wage"].textContent==="¥180"&&nodes["hero-rooms"].textContent==="2 间"&&nodes["hero-days"].textContent==="3 天");
   api.renderCal();ok("calendar monthly metrics only",nodes["cal-stat-wage"].textContent==="¥490"&&nodes["cal-stat-avg"].textContent==="¥98.00"&&nodes["cal-stat-fruit"].textContent==="¥120");
   api.setMonth(2026,10);api.renderCal();ok("calendar switching month refreshes statistics",nodes["cal-stat-wage"].textContent==="¥80"&&nodes["cal-stat-avg"].textContent==="¥80.00");
   api.setMonth(2026,8);api.renderCal();ok("zero work days average is zero",nodes["cal-stat-avg"].textContent==="¥0.00");
@@ -32,7 +34,7 @@ function runTests(html,oldHTML){
   ok("history default closed",!nodes["history-settle"].open&&!nodes["history-settle"].hidden);
   ok("attendance-only and past months kept",history.includes("2026年9月")&&history.includes('data-att="2026-09"')&&history.includes("2026年11月"));
   ok("fruit separate",nodes["fruit-list"].innerHTML.includes("本月水果间结算")&&nodes["fruit-list"].innerHTML.includes("2027年1月3日")&&history.includes("2026年11月水果间"));
-  const last=()=>switches.find(b=>b.key==="2026-12");last().click();ok("switch off changes payable only",api.cycleTotals(c[2]).salary===210&&api.cycleTotals(c[2]).avg===105&&!Object.prototype.hasOwnProperty.call(api.attendance,"2026-12"));
+  const last=()=>switches.find(b=>b.key==="2026-12");last().click();ok("switch off changes payable only",api.cycleTotals(c[2]).salary===80&&api.cycleTotals(c[2]).avg===80&&!Object.prototype.hasOwnProperty.call(api.attendance,"2026-12"));
   last().click();ok("switch on locks current bonus and saves",api.attendance["2026-12"]===500&&JSON.parse(storage["ktv-wage-v1"]).attendance["2026-12"]===500&&messages.at(-1)==="dataSaved");
   api.settings.attendanceBonus=600;ok("later settings do not change locked historical bonus",api.cycleTotals(c[2]).attendance===500&&api.attendance["2026-09"]===400);
   api.settings.mode="month";api.renderSettle();const mc=api.monthCycles("2026-12");ok("monthly settlement single card retains switch",mc.length===1&&mc[0].payday==="2027-01-03"&&(nodes["cycle-list"].innerHTML.match(/data-att=/g)||[]).length===1&&api.cycleTotals(mc[0]).salary===990);
