@@ -945,6 +945,13 @@ nav.tabbar{
         <button type="button" data-mode="month">月发</button>
       </div>
       <p class="small muted" style="line-height:1.65;margin:12px 0 0" id="mode-desc">—</p>
+      <div class="set-row" style="margin-top:6px">
+        <div style="min-width:0">
+          <div style="font-weight:700">月末最后一天并入下期</div>
+          <div class="small muted" style="line-height:1.55">只影响十天发。开：上月最后一天跟本月 1–10 号一起、13 号发，21 号那期到月底前一天；关：按原来的 1–10、11–20、21–月底。</div>
+        </div>
+        <button type="button" class="switch" id="set-last-day-next" role="switch" aria-checked="true" aria-label="月末最后一天并入下期"><span class="track"></span></button>
+      </div>
     </div>
 
     <div class="sec-head"><span class="sec-title">单价</span></div>
@@ -1049,7 +1056,7 @@ function esc(s) {
 }
 
 /* ---------- 状态（内存） ---------- */
-var settings = { mode: "ten", roomPrice: 80, basePay: 30, attendanceBonus: 500 };
+var settings = { mode: "ten", roomPrice: 80, basePay: 30, attendanceBonus: 500, lastDayNextCycle: true };
 var DOWN_PAY = 100;
 var DOWN_PAY_OLD = 120;
 var FRUIT_PAY = 120;
@@ -1080,7 +1087,8 @@ function loadState() {
         mode: data.settings.mode || "ten",
         roomPrice: +data.settings.roomPrice || 80,
         basePay: +data.settings.basePay || 30,
-        attendanceBonus: (data.settings.attendanceBonus === undefined || data.settings.attendanceBonus === null) ? 500 : Math.max(0, +data.settings.attendanceBonus || 0)
+        attendanceBonus: (data.settings.attendanceBonus === undefined || data.settings.attendanceBonus === null) ? 500 : Math.max(0, +data.settings.attendanceBonus || 0),
+        lastDayNextCycle: data.settings.lastDayNextCycle !== false
       };
       if (settings.mode !== "ten" && settings.mode !== "month") settings.mode = "ten";
     }
@@ -1206,10 +1214,28 @@ function cycleOf(dateStr) {
       label: p.y + "年" + p.m + "月整月"
     };
   }
-  if (p.d <= 10) return { start: ds(p.y, p.m, 1), end: ds(p.y, p.m, 10), payday: ds(p.y, p.m, 13), label: p.m + "月 1–10 日" };
+  if (p.d <= 10) {
+    if (settings.lastDayNextCycle) {
+      var py = p.m === 1 ? p.y - 1 : p.y, pm = p.m === 1 ? 12 : p.m - 1;
+      var prevLast = daysInMonth(py, pm);
+      return {
+        start: ds(py, pm, prevLast), end: ds(p.y, p.m, 10), payday: ds(p.y, p.m, 13),
+        label: pm + "月" + prevLast + "日–" + p.m + "月10日"
+      };
+    }
+    return { start: ds(p.y, p.m, 1), end: ds(p.y, p.m, 10), payday: ds(p.y, p.m, 13), label: p.m + "月 1–10 日" };
+  }
   if (p.d <= 20) return { start: ds(p.y, p.m, 11), end: ds(p.y, p.m, 20), payday: ds(p.y, p.m, 23), label: p.m + "月 11–20 日" };
+  if (settings.lastDayNextCycle && p.d === last) {
+    var ny1 = p.m === 12 ? p.y + 1 : p.y, nm1 = p.m === 12 ? 1 : p.m + 1;
+    return {
+      start: ds(p.y, p.m, last), end: ds(ny1, nm1, 10), payday: ds(ny1, nm1, 13),
+      label: p.m + "月" + last + "日–" + nm1 + "月10日"
+    };
+  }
   var ny2 = p.m >= 11 ? p.y + 1 : p.y, nm2 = p.m === 11 ? 1 : p.m === 12 ? 2 : p.m + 2;
-  return { start: ds(p.y, p.m, 21), end: ds(p.y, p.m, last), payday: ds(ny2, nm2, 3), label: p.m + "月 21–" + last + " 日" };
+  var cycleEnd = settings.lastDayNextCycle ? last - 1 : last;
+  return { start: ds(p.y, p.m, 21), end: ds(p.y, p.m, cycleEnd), payday: ds(ny2, nm2, 3), label: p.m + "月 21–" + cycleEnd + " 日" };
 }
 function inCycle(dateStr, c) { return dateStr >= c.start && dateStr <= c.end; }
 function isPayday(dateStr) {
@@ -1248,8 +1274,9 @@ function monthCycles(ym) {
   return (settings.mode === "month" ? [1] : [1,11,21]).map(function(d) { return cycleOf(ds(p.y,p.m,d)); });
 }
 function cycleHeading(c) {
-  var day = parseDS(c.start).d;
-  return settings.mode === "month" ? "本月结算" : (day === 1 ? "第一期统计" : day === 11 ? "第二期统计" : "第三期统计");
+  if (c.heading) return c.heading;
+  var endDay = parseDS(c.end).d;
+  return settings.mode === "month" ? "本月结算" : (endDay === 10 ? "第一期统计" : endDay === 20 ? "第二期统计" : "第三期统计");
 }
 function niceDate(s) { var p = parseDS(s); return p.m + "月" + p.d + "日"; }
 
@@ -1565,7 +1592,8 @@ document.getElementById("import-file").addEventListener("change", function (e) {
           mode: data.settings.mode || "ten",
           roomPrice: +data.settings.roomPrice || 80,
           basePay: +data.settings.basePay || 30,
-          attendanceBonus: (data.settings.attendanceBonus === undefined || data.settings.attendanceBonus === null) ? 500 : Math.max(0, +data.settings.attendanceBonus || 0)
+          attendanceBonus: (data.settings.attendanceBonus === undefined || data.settings.attendanceBonus === null) ? 500 : Math.max(0, +data.settings.attendanceBonus || 0),
+          lastDayNextCycle: data.settings.lastDayNextCycle !== false
         };
         if (settings.mode !== "ten" && settings.mode !== "month") settings.mode = "ten";
       }
@@ -1627,7 +1655,11 @@ function renderSettle() {
   var now = todayStr(), p = parseDS(now), ym = monthKeyOf(now), history = settlementMonths(now);
   document.getElementById("settle-sub").textContent = (settings.mode === "ten" ? "十天结算" : "按月结算") + " · 工资、日均不含全勤、小费和水果间；发薪日仅为预计。";
   document.getElementById("settle-month-title").textContent = p.y + "年" + p.m + "月";
-  document.getElementById("cycle-list").innerHTML = monthCycles(ym).map(function(c){return cycleCard(c, now);}).join("");
+  var settleCycles = monthCycles(ym);
+  if (settings.mode === "ten" && settings.lastDayNextCycle && p.d === daysInMonth(p.y, p.m)) {
+    var nextCycle = cycleOf(now); nextCycle.heading = "下一期统计"; settleCycles.push(nextCycle);
+  }
+  document.getElementById("cycle-list").innerHTML = settleCycles.map(function(c){return cycleCard(c, now);}).join("");
   var otherFruit = history.map(monthFruit), pending = otherFruit.filter(function(g){return g.total > 0 && g.date >= now;}).sort(function(a,b){return a.date.localeCompare(b.date);});
   document.getElementById("fruit-list").innerHTML = pending.map(function(g){return fruitCard(g,false);}).join("") + fruitCard(monthFruit(ym),true);
   var details = document.getElementById("history-settle");
@@ -1657,8 +1689,13 @@ function renderSettings() {
     b.classList.toggle("on", b.getAttribute("data-mode") === settings.mode);
   });
   document.getElementById("mode-desc").textContent = settings.mode === "ten"
-    ? "十天发：1–10、11–20、21–月底各一期，发薪日约为 13 / 23 / 下下月 3 号（可能延迟）。"
+    ? (settings.lastDayNextCycle
+      ? "十天发：上月最后一天–本月10号、11–20、21–月底前一天各一期，发薪日约为 13 / 23 / 下下月 3 号（可能延迟）。"
+      : "十天发：1–10、11–20、21–月底各一期，发薪日约为 13 / 23 / 下下月 3 号（可能延迟）。")
     : "月发：每月 1 号到月底一期，发薪日约为次月 3 号。";
+  var lastDaySwitch = document.getElementById("set-last-day-next");
+  lastDaySwitch.classList.toggle("on", !!settings.lastDayNextCycle);
+  lastDaySwitch.setAttribute("aria-checked", settings.lastDayNextCycle ? "true" : "false");
   var rp = document.getElementById("set-room-price"), bp = document.getElementById("set-base-pay");
   if (document.activeElement !== rp) rp.value = settings.roomPrice;
   if (document.activeElement !== bp) bp.value = settings.basePay;
@@ -1672,6 +1709,12 @@ document.querySelectorAll("#mode-seg button").forEach(function (b) {
     renderSettings(); renderHome();
     toast(settings.mode === "ten" ? "已切换为十天发" : "已切换为月发");
   });
+});
+document.getElementById("set-last-day-next").addEventListener("click", function () {
+  settings.lastDayNextCycle = !settings.lastDayNextCycle;
+  saveState();
+  renderSettings(); renderHome(); renderSettle();
+  toast(settings.lastDayNextCycle ? "已开：月末最后一天并入下期" : "已关：按原来的十天周期");
 });
 document.getElementById("set-room-price").addEventListener("change", function (e) {
   var v = parseInt(e.target.value, 10);
@@ -1770,9 +1813,11 @@ document.getElementById("btn-minus").addEventListener("click", function () {
   renderHome = function () {
     base();
     var ts = todayStr(), c = cycleOf(ts), a = parseDS(c.start), b = parseDS(c.end);
-    var n = b.d - a.d + 1, mx = 250, keys = [], i, k, h = "";
+    var n = Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000) + 1;
+    var mx = 250, keys = [], i, k, h = "";
     for (i = 0; i < n; i++) {
-      k = ds(a.y, a.m, a.d + i); keys.push(k);
+      var dt = new Date(a.y, a.m - 1, a.d + i);
+      k = ds(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()); keys.push(k);
       if (records[k]) mx = Math.max(mx, recSalary(records[k]));
     }
     keys.forEach(function (k) {
